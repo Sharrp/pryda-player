@@ -1,0 +1,365 @@
+import AVFoundation
+import MediaPlayer
+import Observation
+import OSLog
+import UIKit
+
+@MainActor
+@Observable
+final class AudioEngine {
+    var isPlaying = false
+    var currentTime: TimeInterval = 0
+    var duration: TimeInterval = 0
+    var currentFile: AudioFile?
+    var errorMessage: String?
+    var artworkURL: URL?
+
+    private let player = AVQueuePlayer()
+    private let playbackState = PlaybackStateStore()
+    private var queueFiles: [AudioFile] = []
+    private var playerItemsByID: [ObjectIdentifier: AudioFile] = [:]
+    private var activeScopedURLs: Set<URL> = []
+    private var timeObserverToken: Any?
+    private var currentItemObservation: NSKeyValueObservation?
+    private var lastSavedSecond: Int = -1
+
+    init() {
+        AppLogger.audio.info("Initializing audio engine")
+        configureAudioSession()
+        configureRemoteCommands()
+        observePlayer()
+        observeLifecycle()
+    }
+
+    func play(file: AudioFile, within folderFiles: [AudioFile], artworkURL: URL?) async {
+        AppLogger.audio.info("Play requested for file: \(file.displayName, privacy: .public), folder file count: \(folderFiles.count, privacy: .public)")
+        errorMessage = nil
+        self.artworkURL = artworkURL
+
+        let orderedFiles = buildQueue(startingWith: file, from: folderFiles)
+        guard !orderedFiles.isEmpty else {
+            errorMessage = "No playable files were found."
+            AppLogger.audio.error("Play request failed because ordered queue is empty")
+            return
+        }
+
+        player.pause()
+        player.removeAllItems()
+        releaseScopedURLs()
+        playerItemsByID.removeAll()
+        queueFiles = orderedFiles
+        currentFile = file
+        currentTime = 0
+        duration = file.duration ?? 0
+        lastSavedSecond = -1
+
+        for audioFile in orderedFiles {
+            let didStartAccessing = audioFile.url.startAccessingSecurityScopedResource()
+            AppLogger.audio.debug("Queueing file: \(audioFile.displayName, privacy: .public), started access: \(didStartAccessing, privacy: .public)")
+            activeScopedURLs.insert(audioFile.url)
+            try? requestDownloadIfNeeded(for: audioFile.url)
+
+            let item = AVPlayerItem(url: audioFile.url)
+            player.insert(item, after: nil)
+            playerItemsByID[ObjectIdentifier(item)] = audioFile
+        }
+
+        player.play()
+        isPlaying = true
+        AppLogger.audio.info("Playback started")
+        await restorePositionIfNeeded(for: file)
+        updateCurrentItemState()
+        updateNowPlayingInfo()
+    }
+
+    func pause() {
+        AppLogger.audio.info("Pausing playback")
+        player.pause()
+        isPlaying = false
+        updateNowPlayingInfo()
+    }
+
+    func resume() {
+        AppLogger.audio.info("Resuming playback")
+        player.play()
+        isPlaying = true
+        updateNowPlayingInfo()
+    }
+
+    func togglePlayback() {
+        isPlaying ? pause() : resume()
+    }
+
+    func seek(to seconds: TimeInterval) {
+        let bounded = max(0, min(seconds, duration.isZero ? seconds : duration))
+        player.seek(to: CMTime(seconds: bounded, preferredTimescale: 600))
+        currentTime = bounded
+        updateNowPlayingInfo()
+    }
+
+    func skip(seconds: TimeInterval) {
+        seek(to: currentTime + seconds)
+    }
+
+    func savePlaybackSnapshot() {
+        Task {
+            await persistCurrentPlaybackPosition(force: true)
+        }
+    }
+
+    private func buildQueue(startingWith selectedFile: AudioFile, from folderFiles: [AudioFile]) -> [AudioFile] {
+        guard let index = folderFiles.firstIndex(of: selectedFile) else {
+            return [selectedFile]
+        }
+        return Array(folderFiles[index...])
+    }
+
+    private func configureAudioSession() {
+        do {
+            let audioSession = AVAudioSession.sharedInstance()
+            try audioSession.setCategory(.playback, mode: .default, policy: .longFormAudio)
+            try audioSession.setActive(true)
+            AppLogger.audio.info("Audio session configured for playback")
+        } catch {
+            errorMessage = error.localizedDescription
+            AppLogger.audio.error("Audio session configuration failed: \(error.localizedDescription, privacy: .public)")
+        }
+    }
+
+    private func configureRemoteCommands() {
+        let commandCenter = MPRemoteCommandCenter.shared()
+        commandCenter.playCommand.isEnabled = true
+        commandCenter.pauseCommand.isEnabled = true
+        commandCenter.togglePlayPauseCommand.isEnabled = true
+        commandCenter.changePlaybackPositionCommand.isEnabled = true
+        commandCenter.skipForwardCommand.isEnabled = true
+        commandCenter.skipBackwardCommand.isEnabled = true
+        commandCenter.skipForwardCommand.preferredIntervals = [15]
+        commandCenter.skipBackwardCommand.preferredIntervals = [15]
+
+        commandCenter.playCommand.addTarget { [weak self] _ in
+            Task { @MainActor in self?.resume() }
+            return .success
+        }
+
+        commandCenter.pauseCommand.addTarget { [weak self] _ in
+            Task { @MainActor in self?.pause() }
+            return .success
+        }
+
+        commandCenter.togglePlayPauseCommand.addTarget { [weak self] _ in
+            Task { @MainActor in self?.togglePlayback() }
+            return .success
+        }
+
+        commandCenter.skipForwardCommand.addTarget { [weak self] _ in
+            Task { @MainActor in self?.skip(seconds: 15) }
+            return .success
+        }
+
+        commandCenter.skipBackwardCommand.addTarget { [weak self] _ in
+            Task { @MainActor in self?.skip(seconds: -15) }
+            return .success
+        }
+
+        commandCenter.changePlaybackPositionCommand.addTarget { [weak self] event in
+            guard let event = event as? MPChangePlaybackPositionCommandEvent else {
+                return .commandFailed
+            }
+
+            Task { @MainActor in self?.seek(to: event.positionTime) }
+            return .success
+        }
+    }
+
+    private func observePlayer() {
+        currentItemObservation = player.observe(\.currentItem, options: [.initial, .new]) { [weak self] _, _ in
+            Task { @MainActor in
+                self?.updateCurrentItemState()
+            }
+        }
+
+        timeObserverToken = player.addPeriodicTimeObserver(
+            forInterval: CMTime(seconds: 1, preferredTimescale: 600),
+            queue: .main
+        ) { [weak self] time in
+            Task { @MainActor in
+                guard let self else {
+                    return
+                }
+
+                self.currentTime = time.seconds.isFinite ? time.seconds : 0
+                self.duration = self.player.currentItem?.duration.seconds.isFinite == true
+                    ? self.player.currentItem?.duration.seconds ?? 0
+                    : (self.currentFile?.duration ?? 0)
+                self.isPlaying = self.player.timeControlStatus == .playing
+                self.updateNowPlayingInfo()
+                await self.persistCurrentPlaybackPosition(force: false)
+            }
+        }
+    }
+
+    private func observeLifecycle() {
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(handleAudioInterruption(_:)),
+            name: AVAudioSession.interruptionNotification,
+            object: AVAudioSession.sharedInstance()
+        )
+
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(savePlaybackOnLifecycleEvent),
+            name: UIApplication.willResignActiveNotification,
+            object: nil
+        )
+
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(savePlaybackOnLifecycleEvent),
+            name: UIApplication.didEnterBackgroundNotification,
+            object: nil
+        )
+    }
+
+    @objc
+    private func handleAudioInterruption(_ notification: Notification) {
+        guard
+            let info = notification.userInfo,
+            let rawType = info[AVAudioSessionInterruptionTypeKey] as? UInt,
+            let interruptionType = AVAudioSession.InterruptionType(rawValue: rawType)
+        else {
+            return
+        }
+
+        if interruptionType == .began {
+            AppLogger.audio.info("Audio interruption began")
+            pause()
+            return
+        }
+
+        if interruptionType == .ended,
+           let optionsValue = info[AVAudioSessionInterruptionOptionKey] as? UInt,
+           AVAudioSession.InterruptionOptions(rawValue: optionsValue).contains(.shouldResume) {
+            AppLogger.audio.info("Audio interruption ended with resume option")
+            resume()
+        }
+    }
+
+    @objc
+    private func savePlaybackOnLifecycleEvent() {
+        savePlaybackSnapshot()
+    }
+
+    private func updateCurrentItemState() {
+        guard let item = player.currentItem else {
+            isPlaying = false
+            currentFile = nil
+            MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
+            return
+        }
+
+        let identifier = ObjectIdentifier(item)
+        if let file = playerItemsByID[identifier] {
+            currentFile = file
+            duration = item.duration.seconds.isFinite ? item.duration.seconds : (file.duration ?? 0)
+            AppLogger.audio.info("Current queue item changed to: \(file.displayName, privacy: .public)")
+        }
+
+        isPlaying = player.timeControlStatus == .playing
+        updateRemoteCommandAvailability()
+        updateNowPlayingInfo()
+    }
+
+    private func updateRemoteCommandAvailability() {
+        let isMix = currentFile?.isMix == true
+        MPRemoteCommandCenter.shared().skipForwardCommand.isEnabled = isMix
+        MPRemoteCommandCenter.shared().skipBackwardCommand.isEnabled = isMix
+        MPRemoteCommandCenter.shared().changePlaybackPositionCommand.isEnabled = currentFile != nil
+    }
+
+    private func updateNowPlayingInfo() {
+        guard let currentFile else {
+            MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
+            return
+        }
+
+        var nowPlayingInfo: [String: Any] = [
+            MPMediaItemPropertyTitle: currentFile.titleName,
+            MPNowPlayingInfoPropertyElapsedPlaybackTime: currentTime,
+            MPNowPlayingInfoPropertyPlaybackRate: isPlaying ? 1.0 : 0.0
+        ]
+
+        if let artistName = currentFile.artistName {
+            nowPlayingInfo[MPMediaItemPropertyArtist] = artistName
+        } else {
+            nowPlayingInfo[MPMediaItemPropertyAlbumTitle] = currentFile.parentFolder
+        }
+
+        if duration > 0 {
+            nowPlayingInfo[MPMediaItemPropertyPlaybackDuration] = duration
+        }
+
+        if let artworkURL,
+           let image = UIImage(contentsOfFile: artworkURL.path) {
+            nowPlayingInfo[MPMediaItemPropertyArtwork] = MPMediaItemArtwork(boundsSize: image.size) { _ in image }
+        }
+
+        MPNowPlayingInfoCenter.default().nowPlayingInfo = nowPlayingInfo
+    }
+
+    private func restorePositionIfNeeded(for file: AudioFile) async {
+        guard file.isMix else {
+            AppLogger.audio.debug("Track is not a mix; starting from zero")
+            seek(to: 0)
+            return
+        }
+
+        let savedPosition = await playbackState.position(for: file)
+        guard savedPosition > 0 else {
+            AppLogger.audio.debug("No saved resume position for mix: \(file.displayName, privacy: .public)")
+            return
+        }
+
+        AppLogger.audio.info("Restoring mix position for \(file.displayName, privacy: .public) to \(Int(savedPosition), privacy: .public)s")
+        seek(to: savedPosition)
+    }
+
+    private func persistCurrentPlaybackPosition(force: Bool) async {
+        guard let currentFile, currentFile.isMix else {
+            return
+        }
+
+        let roundedSecond = Int(currentTime.rounded(.down))
+        guard force || roundedSecond / 10 != lastSavedSecond / 10 else {
+            return
+        }
+
+        lastSavedSecond = roundedSecond
+        await playbackState.save(position: currentTime, for: currentFile)
+    }
+
+    private func requestDownloadIfNeeded(for url: URL) throws {
+        let keys: Set<URLResourceKey> = [
+            .isUbiquitousItemKey,
+            .ubiquitousItemDownloadingStatusKey
+        ]
+        let values = try url.resourceValues(forKeys: keys)
+        guard values.isUbiquitousItem == true else {
+            return
+        }
+
+        if values.ubiquitousItemDownloadingStatus != .current {
+            AppLogger.audio.info("Requesting iCloud download for playback: \(url.lastPathComponent, privacy: .public)")
+            try? FileManager.default.startDownloadingUbiquitousItem(at: url)
+        }
+    }
+
+    private func releaseScopedURLs() {
+        AppLogger.audio.debug("Releasing security-scoped URLs: \(self.activeScopedURLs.count, privacy: .public)")
+        for url in activeScopedURLs {
+            url.stopAccessingSecurityScopedResource()
+        }
+        activeScopedURLs.removeAll()
+    }
+}

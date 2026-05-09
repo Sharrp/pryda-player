@@ -1,0 +1,9 @@
+[mcp_servers.XcodeBuildMCP]
+args = [
+    "-y",
+    "xcodebuildmcp@latest",
+]
+command = "npx"
+
+[mcp_servers.XcodeBuildMCP.env]
+INCREMENTAL_BUILDS_ENABLED = "true"
