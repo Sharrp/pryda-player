@@ -6,5 +6,5 @@ struct PrydaPlayerApp: App {
         WindowGroup {
             ContentView()
         }
-    }
+    }		                        
 }

@@ -1,0 +1,91 @@
+# Repo Navigation
+
+Use this when you need to find something fast instead of pretending the folder tree explains itself.
+
+## Top level
+
+- `PrydaPlayer/`
+  Main app source.
+- `PrydaPlayer.xcodeproj/`
+  Generated Xcode project. Do not hand-edit unless absolutely necessary.
+- `project.yml`
+  XcodeGen source of truth for the project structure and target settings.
+- `idea.md`
+  Product intent / scope.
+- `plan.md`
+  MVP implementation checklist.
+- `questions.md`
+  Product decisions, assumptions, and unresolved follow-ups.
+- `icon.png`
+  Source image used for the app icon set.
+
+## App source
+
+- `PrydaPlayer/PrydaPlayerApp.swift`
+  App entry point.
+- `PrydaPlayer/ContentView.swift`
+  Root shell: empty state, picker presentation, browse screen, mini player, now playing sheet.
+- `PrydaPlayer/Info.plist`
+  App plist.
+- `PrydaPlayer/PrydaPlayer.entitlements`
+  Entitlements. Currently minimal.
+
+## Models
+
+- `PrydaPlayer/Models/AudioFile.swift`
+  File-level content model and filename parsing rules.
+- `PrydaPlayer/Models/Folder.swift`
+  Recursive folder tree model.
+
+## Services
+
+- `PrydaPlayer/Services/FolderAccess.swift`
+  Document picker, bookmark persistence, security-scoped folder access.
+- `PrydaPlayer/Services/FileScanner.swift`
+  Recursive iCloud folder scan, audio discovery, mix detection, cover-art caching.
+- `PrydaPlayer/Services/AudioEngine.swift`
+  Playback engine, queueing, remote controls, resume behavior, interruptions.
+- `PrydaPlayer/Services/PlaybackState.swift`
+  Persisted resume positions for mixes.
+- `PrydaPlayer/Services/AppLogger.swift`
+  Central `OSLog` categories for debugging.
+
+## Views
+
+- `PrydaPlayer/Views/BrowseView.swift`
+  Folder/file browser and tap-to-play entrypoint.
+- `PrydaPlayer/Views/NowPlayingView.swift`
+  Full player UI.
+- `PrydaPlayer/Views/MiniPlayerView.swift`
+  Bottom mini player.
+- `PrydaPlayer/Views/Formatting.swift`
+  Small shared formatting helpers.
+
+## Assets
+
+- `PrydaPlayer/Resources/Assets.xcassets/`
+  App assets.
+- `.../AppIcon.appiconset/`
+  Generated icon sizes plus asset manifest.
+- `.../AccentColor.colorset/`
+  Accent color.
+
+## Usual edit paths
+
+- Folder picking broken on device:
+  `FolderAccess.swift`, `ContentView.swift`, then check logs via `AppLogger`.
+- Scan finds nothing / iCloud weirdness:
+  `FileScanner.swift`.
+- Name formatting looks wrong:
+  `AudioFile.swift`.
+- Playback / lock screen / resume bugs:
+  `AudioEngine.swift`, `PlaybackState.swift`.
+- Browse or player UI changes:
+  `BrowseView.swift`, `MiniPlayerView.swift`, `NowPlayingView.swift`.
+
+## Project maintenance
+
+- After adding/removing source files, regenerate the project:
+  `xcodegen generate`
+- Main verification build used so far:
+  `DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer xcodebuild -project PrydaPlayer.xcodeproj -scheme PrydaPlayer -destination 'platform=iOS Simulator,name=iPhone 17,OS=26.4.1' build`

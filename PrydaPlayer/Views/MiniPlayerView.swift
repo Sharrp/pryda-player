@@ -20,6 +20,16 @@ struct MiniPlayerView: View {
             Spacer()
 
             Button {
+                audioEngine.goToPrevious()
+            } label: {
+                Image(systemName: "backward.end.fill")
+                    .font(.headline)
+                    .frame(width: 36, height: 36)
+            }
+            .buttonStyle(.plain)
+            .disabled(!audioEngine.canGoPrevious)
+
+            Button {
                 audioEngine.togglePlayback()
             } label: {
                 Image(systemName: audioEngine.isPlaying ? "pause.fill" : "play.fill")
@@ -27,6 +37,16 @@ struct MiniPlayerView: View {
                     .frame(width: 42, height: 42)
             }
             .buttonStyle(.plain)
+
+            Button {
+                audioEngine.goToNext()
+            } label: {
+                Image(systemName: "forward.end.fill")
+                    .font(.headline)
+                    .frame(width: 36, height: 36)
+            }
+            .buttonStyle(.plain)
+            .disabled(!audioEngine.canGoNext)
         }
         .padding(10)
         .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 18, style: .continuous))

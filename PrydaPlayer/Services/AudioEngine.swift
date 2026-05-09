@@ -13,15 +13,27 @@ final class AudioEngine {
     var currentFile: AudioFile?
     var errorMessage: String?
     var artworkURL: URL?
+    var shuffleEnabled = false
 
     private let player = AVQueuePlayer()
     private let playbackState = PlaybackStateStore()
-    private var queueFiles: [AudioFile] = []
+    private var sequenceSourceFiles: [AudioFile] = []
+    private var playbackSequence: [AudioFile] = []
+    private var currentSequenceIndex = 0
     private var playerItemsByID: [ObjectIdentifier: AudioFile] = [:]
     private var activeScopedURLs: Set<URL> = []
     private var timeObserverToken: Any?
     private var currentItemObservation: NSKeyValueObservation?
     private var lastSavedSecond: Int = -1
+    private var restoredFileID: String?
+
+    var canGoPrevious: Bool {
+        !playbackSequence.isEmpty && (currentSequenceIndex > 0 || currentTime > 0)
+    }
+
+    var canGoNext: Bool {
+        playbackSequence.indices.contains(currentSequenceIndex + 1)
+    }
 
     init() {
         AppLogger.audio.info("Initializing audio engine")
@@ -36,40 +48,17 @@ final class AudioEngine {
         errorMessage = nil
         self.artworkURL = artworkURL
 
-        let orderedFiles = buildQueue(startingWith: file, from: folderFiles)
-        guard !orderedFiles.isEmpty else {
+        let sequence = buildSequence(startingWith: file, from: folderFiles, shuffled: shuffleEnabled)
+        guard !sequence.isEmpty else {
             errorMessage = "No playable files were found."
-            AppLogger.audio.error("Play request failed because ordered queue is empty")
+            AppLogger.audio.error("Play request failed because playback sequence is empty")
             return
         }
 
-        player.pause()
-        player.removeAllItems()
-        releaseScopedURLs()
-        playerItemsByID.removeAll()
-        queueFiles = orderedFiles
-        currentFile = file
-        currentTime = 0
-        duration = file.duration ?? 0
-        lastSavedSecond = -1
-
-        for audioFile in orderedFiles {
-            let didStartAccessing = audioFile.url.startAccessingSecurityScopedResource()
-            AppLogger.audio.debug("Queueing file: \(audioFile.displayName, privacy: .public), started access: \(didStartAccessing, privacy: .public)")
-            activeScopedURLs.insert(audioFile.url)
-            try? requestDownloadIfNeeded(for: audioFile.url)
-
-            let item = AVPlayerItem(url: audioFile.url)
-            player.insert(item, after: nil)
-            playerItemsByID[ObjectIdentifier(item)] = audioFile
-        }
-
-        player.play()
-        isPlaying = true
-        AppLogger.audio.info("Playback started")
-        await restorePositionIfNeeded(for: file)
-        updateCurrentItemState()
-        updateNowPlayingInfo()
+        sequenceSourceFiles = folderFiles
+        playbackSequence = sequence
+        currentSequenceIndex = shuffleEnabled ? 0 : (folderFiles.firstIndex(of: file) ?? 0)
+        await playCurrentSequenceFromCurrentIndex()
     }
 
     func pause() {
@@ -90,6 +79,43 @@ final class AudioEngine {
         isPlaying ? pause() : resume()
     }
 
+    func goToPrevious() {
+        guard !playbackSequence.isEmpty else {
+            return
+        }
+
+        if currentTime > 3 || currentSequenceIndex == 0 {
+            seek(to: 0)
+            return
+        }
+
+        currentSequenceIndex -= 1
+        Task {
+            await playCurrentSequenceFromCurrentIndex()
+        }
+    }
+
+    func goToNext() {
+        guard canGoNext else {
+            return
+        }
+
+        currentSequenceIndex += 1
+        Task {
+            await playCurrentSequenceFromCurrentIndex()
+        }
+    }
+
+    func setShuffleEnabled(_ enabled: Bool) {
+        guard shuffleEnabled != enabled else {
+            return
+        }
+
+        shuffleEnabled = enabled
+        rebuildSequenceAroundCurrentFile()
+        updateRemoteCommandAvailability()
+    }
+
     func seek(to seconds: TimeInterval) {
         let bounded = max(0, min(seconds, duration.isZero ? seconds : duration))
         player.seek(to: CMTime(seconds: bounded, preferredTimescale: 600))
@@ -107,11 +133,79 @@ final class AudioEngine {
         }
     }
 
-    private func buildQueue(startingWith selectedFile: AudioFile, from folderFiles: [AudioFile]) -> [AudioFile] {
-        guard let index = folderFiles.firstIndex(of: selectedFile) else {
+    private func buildSequence(startingWith selectedFile: AudioFile, from folderFiles: [AudioFile], shuffled: Bool) -> [AudioFile] {
+        guard !folderFiles.isEmpty else {
             return [selectedFile]
         }
-        return Array(folderFiles[index...])
+
+        guard let selectedIndex = folderFiles.firstIndex(of: selectedFile) else {
+            return [selectedFile]
+        }
+
+        if !shuffled {
+            return folderFiles
+        }
+
+        var remainingFiles = folderFiles
+        remainingFiles.remove(at: selectedIndex)
+        remainingFiles.shuffle()
+        return [selectedFile] + remainingFiles
+    }
+
+    private func rebuildSequenceAroundCurrentFile() {
+        guard let currentFile else {
+            return
+        }
+
+        guard !sequenceSourceFiles.isEmpty else {
+            playbackSequence = [currentFile]
+            currentSequenceIndex = 0
+            return
+        }
+
+        playbackSequence = buildSequence(
+            startingWith: currentFile,
+            from: sequenceSourceFiles,
+            shuffled: shuffleEnabled
+        )
+        currentSequenceIndex = playbackSequence.firstIndex(of: currentFile) ?? 0
+    }
+
+    private func playCurrentSequenceFromCurrentIndex() async {
+        guard playbackSequence.indices.contains(currentSequenceIndex) else {
+            AppLogger.audio.error("Playback sequence index out of bounds: \(self.currentSequenceIndex, privacy: .public)")
+            return
+        }
+
+        let upcomingFiles = Array(playbackSequence[currentSequenceIndex...])
+        let file = playbackSequence[currentSequenceIndex]
+
+        player.pause()
+        player.removeAllItems()
+        releaseScopedURLs()
+        playerItemsByID.removeAll()
+        currentFile = file
+        currentTime = 0
+        duration = file.duration ?? 0
+        lastSavedSecond = -1
+        restoredFileID = nil
+
+        for audioFile in upcomingFiles {
+            let didStartAccessing = audioFile.url.startAccessingSecurityScopedResource()
+            AppLogger.audio.debug("Queueing file: \(audioFile.displayName, privacy: .public), started access: \(didStartAccessing, privacy: .public)")
+            activeScopedURLs.insert(audioFile.url)
+            try? requestDownloadIfNeeded(for: audioFile.url)
+
+            let item = AVPlayerItem(url: audioFile.url)
+            player.insert(item, after: nil)
+            playerItemsByID[ObjectIdentifier(item)] = audioFile
+        }
+
+        player.play()
+        isPlaying = true
+        AppLogger.audio.info("Playback started")
+        updateCurrentItemState()
+        updateNowPlayingInfo()
     }
 
     private func configureAudioSession() {
@@ -134,6 +228,8 @@ final class AudioEngine {
         commandCenter.changePlaybackPositionCommand.isEnabled = true
         commandCenter.skipForwardCommand.isEnabled = true
         commandCenter.skipBackwardCommand.isEnabled = true
+        commandCenter.nextTrackCommand.isEnabled = true
+        commandCenter.previousTrackCommand.isEnabled = true
         commandCenter.skipForwardCommand.preferredIntervals = [15]
         commandCenter.skipBackwardCommand.preferredIntervals = [15]
 
@@ -159,6 +255,16 @@ final class AudioEngine {
 
         commandCenter.skipBackwardCommand.addTarget { [weak self] _ in
             Task { @MainActor in self?.skip(seconds: -15) }
+            return .success
+        }
+
+        commandCenter.nextTrackCommand.addTarget { [weak self] _ in
+            Task { @MainActor in self?.goToNext() }
+            return .success
+        }
+
+        commandCenter.previousTrackCommand.addTarget { [weak self] _ in
+            Task { @MainActor in self?.goToPrevious() }
             return .success
         }
 
@@ -262,8 +368,12 @@ final class AudioEngine {
         let identifier = ObjectIdentifier(item)
         if let file = playerItemsByID[identifier] {
             currentFile = file
+            if let sequenceIndex = playbackSequence.firstIndex(of: file) {
+                currentSequenceIndex = sequenceIndex
+            }
             duration = item.duration.seconds.isFinite ? item.duration.seconds : (file.duration ?? 0)
             AppLogger.audio.info("Current queue item changed to: \(file.displayName, privacy: .public)")
+            restorePositionIfNeededForCurrentItem(file)
         }
 
         isPlaying = player.timeControlStatus == .playing
@@ -273,9 +383,12 @@ final class AudioEngine {
 
     private func updateRemoteCommandAvailability() {
         let isMix = currentFile?.isMix == true
-        MPRemoteCommandCenter.shared().skipForwardCommand.isEnabled = isMix
-        MPRemoteCommandCenter.shared().skipBackwardCommand.isEnabled = isMix
-        MPRemoteCommandCenter.shared().changePlaybackPositionCommand.isEnabled = currentFile != nil
+        let commandCenter = MPRemoteCommandCenter.shared()
+        commandCenter.skipForwardCommand.isEnabled = isMix
+        commandCenter.skipBackwardCommand.isEnabled = isMix
+        commandCenter.changePlaybackPositionCommand.isEnabled = currentFile != nil
+        commandCenter.nextTrackCommand.isEnabled = canGoNext
+        commandCenter.previousTrackCommand.isEnabled = canGoPrevious
     }
 
     private func updateNowPlayingInfo() {
@@ -323,6 +436,19 @@ final class AudioEngine {
 
         AppLogger.audio.info("Restoring mix position for \(file.displayName, privacy: .public) to \(Int(savedPosition), privacy: .public)s")
         seek(to: savedPosition)
+    }
+
+    private func restorePositionIfNeededForCurrentItem(_ file: AudioFile) {
+        guard restoredFileID != file.id else {
+            return
+        }
+
+        restoredFileID = file.id
+        lastSavedSecond = -1
+
+        Task {
+            await restorePositionIfNeeded(for: file)
+        }
     }
 
     private func persistCurrentPlaybackPosition(force: Bool) async {

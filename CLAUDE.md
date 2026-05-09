@@ -33,6 +33,11 @@ A personal music player for the Eric Prydz universe (Pryda, Cirez D, Tonja Holma
 - Test: `mcp__xcodebuildmcp__test_sim_name_proj`
 - Clean: `mcp__xcodebuildmcp__clean`
 
+## Project Docs
+- Read `navigation.md` before wandering the repo blindly
+- Update `navigation.md` whenever the file layout, ownership, or usual edit paths change
+- If you notice mismatches between `navigation.md` and the actual project, fix them as part of the task instead of leaving future-you a small trap
+
 ## DO NOT
 - Use UIKit when SwiftUI suffices
 - Use force unwrapping without justification

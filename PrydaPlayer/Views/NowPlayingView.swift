@@ -40,7 +40,14 @@ struct NowPlayingView: View {
                     .foregroundStyle(.secondary)
                 }
 
-                HStack(spacing: 32) {
+                HStack(spacing: 28) {
+                    Button {
+                        audioEngine.goToPrevious()
+                    } label: {
+                        PlayerControlLabel(symbolName: "backward.end.fill", title: "Prev")
+                    }
+                    .disabled(!audioEngine.canGoPrevious)
+
                     if audioEngine.currentFile?.isMix == true {
                         Button {
                             audioEngine.skip(seconds: -15)
@@ -64,8 +71,24 @@ struct NowPlayingView: View {
                             PlayerControlLabel(symbolName: "goforward.15", title: "+15")
                         }
                     }
+
+                    Button {
+                        audioEngine.goToNext()
+                    } label: {
+                        PlayerControlLabel(symbolName: "forward.end.fill", title: "Next")
+                    }
+                    .disabled(!audioEngine.canGoNext)
                 }
                 .padding(.top, 6)
+
+                Toggle(isOn: Binding(
+                    get: { audioEngine.shuffleEnabled },
+                    set: { audioEngine.setShuffleEnabled($0) }
+                )) {
+                    Label("Shuffle", systemImage: "shuffle")
+                        .font(.headline)
+                }
+                .toggleStyle(.switch)
             }
             .padding(24)
         }
@@ -99,6 +122,7 @@ private struct PlayerControlLabel: View {
                 .font(.caption2.weight(.semibold))
         }
         .frame(width: 56)
+        .foregroundStyle(.primary)
     }
 }
 
