@@ -117,15 +117,8 @@ struct NowPlayingView: View {
 
             Spacer()
 
-            Button {
-                audioEngine.setShuffleEnabled(!audioEngine.shuffleEnabled)
-            } label: {
-                Image(systemName: audioEngine.shuffleEnabled ? "shuffle.circle.fill" : "text.line.last.and.arrowtriangle.forward")
-                    .font(.system(size: 18, weight: .light))
-                    .frame(width: 36, height: 36)
-            }
-            .buttonStyle(.plain)
-            .foregroundStyle(audioEngine.shuffleEnabled && audioEngine.isPlaying ? playerPalette.accent : secondaryTextColor)
+            Color.clear
+                .frame(width: 36, height: 36)
         }
     }
 
@@ -155,8 +148,15 @@ struct NowPlayingView: View {
 
     private var controlRow: some View {
         HStack {
-            PlayerIconButton(systemName: "gobackward.30", size: 26, palette: playerPalette) {
-                audioEngine.skip(seconds: -30)
+            PlayerIconButton(
+                systemName: "shuffle",
+                size: 24,
+                palette: playerPalette,
+                isActive: audioEngine.shuffleEnabled,
+                accessibilityLabel: "Shuffle",
+                accessibilityValue: audioEngine.shuffleEnabled ? "On" : "Off"
+            ) {
+                audioEngine.setShuffleEnabled(!audioEngine.shuffleEnabled)
             }
 
             PlayerIconButton(systemName: "backward.end", size: 26, isEnabled: audioEngine.canGoPrevious, palette: playerPalette) {
@@ -172,7 +172,6 @@ struct NowPlayingView: View {
             }
 
             PlayerIconButton(systemName: "ellipsis", size: 26, palette: playerPalette) {
-                audioEngine.setShuffleEnabled(!audioEngine.shuffleEnabled)
             }
         }
         .frame(height: 72)
@@ -217,20 +216,40 @@ private struct PlayerIconButton: View {
     var isPrimary = false
     var isEnabled = true
     let palette: PrydaPalette
+    var isActive = false
+    var accessibilityLabel: String? = nil
+    var accessibilityValue: String? = nil
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
-            Image(systemName: systemName)
-                .font(.system(size: size, weight: .light))
-                .symbolRenderingMode(.hierarchical)
-                .frame(maxWidth: .infinity, minHeight: 56)
-                .contentShape(Rectangle())
+            VStack(spacing: 4) {
+                Image(systemName: systemName)
+                    .font(.system(size: size, weight: .light))
+                    .symbolRenderingMode(.hierarchical)
+
+                Circle()
+                    .fill(palette.accent)
+                    .frame(width: 4, height: 4)
+                    .opacity(isActive ? 1 : 0)
+            }
+            .frame(maxWidth: .infinity, minHeight: 56)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .foregroundStyle(isPrimary ? palette.accent.opacity(0.95) : palette.accent.opacity(0.58))
+        .foregroundStyle(foregroundColor)
         .opacity(isEnabled ? 1 : 0.28)
         .disabled(!isEnabled)
+        .accessibilityLabel(accessibilityLabel ?? systemName)
+        .accessibilityValue(accessibilityValue ?? "")
+    }
+
+    private var foregroundColor: Color {
+        if isPrimary {
+            return palette.accent.opacity(0.95)
+        }
+
+        return isActive ? palette.accent.opacity(0.95) : palette.accent.opacity(0.58)
     }
 }
 
