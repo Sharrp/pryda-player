@@ -89,7 +89,7 @@ private struct FolderDetailView: View {
                     ForEach(folder.sortedFiles) { file in
                         Button {
                             Task {
-                                let shouldPresentNowPlaying = audioEngine.currentFile == nil
+                                let shouldPresentNowPlaying = !audioEngine.isPlaying
                                 await audioEngine.play(file: file, within: folder.sortedFiles, artworkURL: artworkURL)
                                 if shouldPresentNowPlaying {
                                     onFirstPlaybackStarted()
