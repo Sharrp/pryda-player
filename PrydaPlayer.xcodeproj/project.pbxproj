@@ -13,6 +13,7 @@
 		47CCE89579D3F4375395D1ED /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3F672A815F394812FB5E845B /* ContentView.swift */; };
 		4E35578CB3AD00AABD51E34A /* AudioEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA71834BDA44B73E731963E0 /* AudioEngine.swift */; };
 		537F2D36E39F48A5DA2FFFE1 /* NowPlayingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF5729DFEAFF92BF6D14DC01 /* NowPlayingView.swift */; };
+		5BE27F7BF8DBB76E3332CE7E /* FilenameParser.swift in Sources */ = {isa = PBXBuildFile; fileRef = 66F4D37B3816F2A0F0C68C3E /* FilenameParser.swift */; };
 		8605115D6ACB0F52DFA7F5BD /* PlaybackState.swift in Sources */ = {isa = PBXBuildFile; fileRef = 986CF5AED67148FADD46F5E7 /* PlaybackState.swift */; };
 		884C61245FD0C79374E349D2 /* AppLogger.swift in Sources */ = {isa = PBXBuildFile; fileRef = 888D6885CB044FF37EC692E9 /* AppLogger.swift */; };
 		90D3452B03364DB0F14ED792 /* BrowseView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC6FF098D89EF6ED684211FE /* BrowseView.swift */; };
@@ -45,6 +46,7 @@
 		2722B16F23017B8625F398A7 /* FilenameParserTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FilenameParserTests.swift; sourceTree = "<group>"; };
 		3B073D587066736366A2353E /* FolderAccess.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FolderAccess.swift; sourceTree = "<group>"; };
 		3F672A815F394812FB5E845B /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
+		66F4D37B3816F2A0F0C68C3E /* FilenameParser.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FilenameParser.swift; sourceTree = "<group>"; };
 		7C6B7508FB74889C80F6F959 /* MiniPlayerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MiniPlayerView.swift; sourceTree = "<group>"; };
 		888D6885CB044FF37EC692E9 /* AppLogger.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppLogger.swift; sourceTree = "<group>"; };
 		8BBBBCD6D9269D2EC796B3A8 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
@@ -113,6 +115,7 @@
 			isa = PBXGroup;
 			children = (
 				054716B0241107823C708FE3 /* AudioFile.swift */,
+				66F4D37B3816F2A0F0C68C3E /* FilenameParser.swift */,
 				9160A439F9ACB962E52F95CC /* Folder.swift */,
 			);
 			path = Models;
@@ -247,6 +250,7 @@
 				90D3452B03364DB0F14ED792 /* BrowseView.swift in Sources */,
 				47CCE89579D3F4375395D1ED /* ContentView.swift in Sources */,
 				139110F325FE9F85F09712F4 /* FileScanner.swift in Sources */,
+				5BE27F7BF8DBB76E3332CE7E /* FilenameParser.swift in Sources */,
 				D1D2AF3255196D0E92413F1B /* Folder.swift in Sources */,
 				3EA2C158672F2716E4C80CEB /* FolderAccess.swift in Sources */,
 				D69CCC7CE181A602D861E7B7 /* Formatting.swift in Sources */,
