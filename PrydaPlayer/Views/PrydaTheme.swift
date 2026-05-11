@@ -6,9 +6,18 @@ enum PrydaTheme {
     static let ink = Color(red: 0.961, green: 0.945, blue: 0.902)
     static let inkDim = ink.opacity(0.56)
     static let inkFaint = ink.opacity(0.22)
+    static let pausedInk = Color(red: 0.58, green: 0.58, blue: 0.58)
+    static let pausedInkDim = Color(red: 0.42, green: 0.42, blue: 0.42)
     static let accent = Color(red: 0.812, green: 0.918, blue: 1.0)
     static let accentSecondary = Color(red: 0.494, green: 0.753, blue: 1.0)
     static let halo = Color(red: 0.275, green: 0.51, blue: 0.86)
+    static let pausedPalette = PrydaPalette(
+        accent: pausedInk,
+        accentSecondary: pausedInkDim,
+        halo: pausedInkDim,
+        dotLow: RGBColor(red: 0.50, green: 0.50, blue: 0.50),
+        dotHigh: RGBColor(red: 0.78, green: 0.78, blue: 0.78)
+    )
 
     static func palette(for seed: Int) -> PrydaPalette {
         let palettes = [
@@ -42,6 +51,12 @@ enum PrydaTheme {
             )
         ]
         return palettes[abs(seed) % palettes.count]
+    }
+}
+
+enum PrydaMotion {
+    static func smooth(duration: Double) -> Animation {
+        .easeInOut(duration: duration)
     }
 }
 

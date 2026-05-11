@@ -15,6 +15,18 @@ struct NowPlayingView: View {
         PrydaTheme.palette(for: histogramSeed)
     }
 
+    private var playerPalette: PrydaPalette {
+        audioEngine.isPlaying ? currentPalette : PrydaTheme.pausedPalette
+    }
+
+    private var titleColor: Color {
+        audioEngine.isPlaying ? PrydaTheme.ink : PrydaTheme.pausedInk
+    }
+
+    private var secondaryTextColor: Color {
+        audioEngine.isPlaying ? PrydaTheme.inkDim : PrydaTheme.pausedInkDim
+    }
+
     private let horizontalPadding: CGFloat = 22
 
     var body: some View {
@@ -22,7 +34,7 @@ struct NowPlayingView: View {
             PrydaTheme.background
                 .ignoresSafeArea()
 
-            AnimatedSphereView(palette: currentPalette, isDimmed: isScrubbing)
+            AnimatedSphereView(palette: playerPalette, isPlaying: audioEngine.isPlaying, isDimmed: isScrubbing)
                 .opacity(isScrubbing ? 0.4 : 1)
                 .ignoresSafeArea()
 
@@ -47,7 +59,8 @@ struct NowPlayingView: View {
                         duration: max(audioEngine.duration, 1),
                         isScrubbing: isScrubbing,
                         seed: histogramSeed,
-                        palette: currentPalette,
+                        palette: playerPalette,
+                        timeColor: secondaryTextColor,
                         onScrubChanged: { value in
                             scrubPosition = value
                             isScrubbing = true
@@ -55,7 +68,7 @@ struct NowPlayingView: View {
                         onScrubEnded: { value in
                             scrubPosition = value
                             audioEngine.seek(to: value)
-                            withAnimation(.easeOut(duration: 0.32)) {
+                            withAnimation(PrydaMotion.smooth(duration: 0.32)) {
                                 isScrubbing = false
                             }
                         }
@@ -70,6 +83,7 @@ struct NowPlayingView: View {
             .foregroundStyle(PrydaTheme.ink)
         }
         .preferredColorScheme(.dark)
+        .animation(PrydaMotion.smooth(duration: 0.23), value: audioEngine.isPlaying)
         .onAppear {
             scrubPosition = audioEngine.currentTime
         }
@@ -90,14 +104,14 @@ struct NowPlayingView: View {
                     .frame(width: 36, height: 36)
             }
             .buttonStyle(.plain)
-            .foregroundStyle(PrydaTheme.inkDim)
+            .foregroundStyle(secondaryTextColor)
 
             Spacer()
 
             Text(breadcrumb)
                 .font(.system(size: 10, weight: .medium, design: .monospaced))
                 .tracking(2.2)
-                .foregroundStyle(PrydaTheme.inkDim)
+                .foregroundStyle(secondaryTextColor)
                 .lineLimit(1)
                 .minimumScaleFactor(0.75)
 
@@ -111,7 +125,7 @@ struct NowPlayingView: View {
                     .frame(width: 36, height: 36)
             }
             .buttonStyle(.plain)
-            .foregroundStyle(audioEngine.shuffleEnabled ? currentPalette.accent : PrydaTheme.inkDim)
+            .foregroundStyle(audioEngine.shuffleEnabled && audioEngine.isPlaying ? playerPalette.accent : secondaryTextColor)
         }
     }
 
@@ -121,14 +135,14 @@ struct NowPlayingView: View {
                 .font(.system(size: 10, weight: .medium, design: .monospaced))
                 .tracking(1.8)
                 .textCase(.uppercase)
-                .foregroundStyle(PrydaTheme.inkDim)
+                .foregroundStyle(secondaryTextColor)
                 .lineLimit(1)
                 .truncationMode(.tail)
 
             AutoScrollingText(
                 text: audioEngine.currentFile?.titleName ?? "Nothing playing",
                 font: .custom("Avenir Next", size: 30).weight(.medium),
-                foregroundStyle: PrydaTheme.ink,
+                foregroundStyle: titleColor,
                 lineHeight: 38,
                 pointsPerSecond: 70,
                 leadingInset: horizontalPadding
@@ -141,28 +155,28 @@ struct NowPlayingView: View {
 
     private var controlRow: some View {
         HStack {
-            PlayerIconButton(systemName: "gobackward.30", size: 26, palette: currentPalette) {
+            PlayerIconButton(systemName: "gobackward.30", size: 26, palette: playerPalette) {
                 audioEngine.skip(seconds: -30)
             }
 
-            PlayerIconButton(systemName: "backward.end", size: 26, isEnabled: audioEngine.canGoPrevious, palette: currentPalette) {
+            PlayerIconButton(systemName: "backward.end", size: 26, isEnabled: audioEngine.canGoPrevious, palette: playerPalette) {
                 audioEngine.goToPrevious()
             }
 
-            PlayerIconButton(systemName: audioEngine.isPlaying ? "pause.fill" : "play.fill", size: 32, isPrimary: true, palette: currentPalette) {
+            PlayerIconButton(systemName: audioEngine.isPlaying ? "pause.fill" : "play.fill", size: 32, isPrimary: true, palette: playerPalette) {
                 audioEngine.togglePlayback()
             }
 
-            PlayerIconButton(systemName: "forward.end", size: 26, isEnabled: audioEngine.canGoNext, palette: currentPalette) {
+            PlayerIconButton(systemName: "forward.end", size: 26, isEnabled: audioEngine.canGoNext, palette: playerPalette) {
                 audioEngine.goToNext()
             }
 
-            PlayerIconButton(systemName: "ellipsis", size: 26, palette: currentPalette) {
+            PlayerIconButton(systemName: "ellipsis", size: 26, palette: playerPalette) {
                 audioEngine.setShuffleEnabled(!audioEngine.shuffleEnabled)
             }
         }
         .frame(height: 72)
-        .animation(.easeOut(duration: 0.2), value: audioEngine.isPlaying)
+        .animation(PrydaMotion.smooth(duration: 0.2), value: audioEngine.isPlaying)
     }
 
     private var breadcrumb: String {
@@ -226,6 +240,7 @@ private struct HistogramSeekBand: View {
     let isScrubbing: Bool
     let seed: Int
     let palette: PrydaPalette
+    let timeColor: Color
     let onScrubChanged: (Double) -> Void
     let onScrubEnded: (Double) -> Void
 
@@ -245,14 +260,14 @@ private struct HistogramSeekBand: View {
                         .frame(height: isScrubbing ? 78 : 58)
                         .scaleEffect(x: isScrubbing ? 3 : 1, y: 1, anchor: .leading)
                         .offset(x: isScrubbing ? playheadX * -2 : 0)
-                        .animation(.easeOut(duration: 0.28), value: isScrubbing)
+                        .animation(PrydaMotion.smooth(duration: 0.28), value: isScrubbing)
 
                     Rectangle()
                         .fill(isScrubbing ? palette.accent : PrydaTheme.inkDim)
                         .frame(width: isScrubbing ? 1.5 : 1, height: isScrubbing ? 106 : 60)
                         .shadow(color: palette.accent.opacity(isScrubbing ? 0.75 : 0), radius: 14)
                         .offset(x: playheadX)
-                        .animation(isScrubbing ? nil : .easeOut(duration: 0.28), value: playheadX)
+                        .animation(isScrubbing ? nil : PrydaMotion.smooth(duration: 0.28), value: playheadX)
 
                     if isScrubbing {
                         Text(currentTime.formattedClock)
@@ -275,7 +290,7 @@ private struct HistogramSeekBand: View {
             }
             .frame(height: isScrubbing ? 130 : 86)
             .padding(.top, isScrubbing ? 22 : 0)
-            .animation(.easeOut(duration: 0.22), value: isScrubbing)
+            .animation(PrydaMotion.smooth(duration: 0.22), value: isScrubbing)
 
             HStack {
                 Text(currentTime.formattedClock)
@@ -284,9 +299,9 @@ private struct HistogramSeekBand: View {
             }
             .font(.system(size: 10.5, weight: .regular, design: .monospaced))
             .tracking(0.8)
-            .foregroundStyle(PrydaTheme.inkDim)
+            .foregroundStyle(timeColor)
             .opacity(isScrubbing ? 0 : 1)
-            .animation(.easeOut(duration: 0.2), value: isScrubbing)
+            .animation(PrydaMotion.smooth(duration: 0.2), value: isScrubbing)
         }
     }
 
@@ -361,21 +376,62 @@ private struct HistogramBars: View {
 
 private struct AnimatedSphereView: View {
     let palette: PrydaPalette
+    let isPlaying: Bool
     let isDimmed: Bool
     private let points = SpherePoint.make(count: 2_200)
+    @State private var accumulatedSpinTime: TimeInterval = 0
+    @State private var spinStartReferenceTime: TimeInterval?
+
+    private var sphereScale: CGFloat {
+        isPlaying ? 1 : 0.8
+    }
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 30.0)) { context in
-            Canvas { canvasContext, size in
-                let time = context.date.timeIntervalSinceReferenceDate
-                let scale = min(size.width, size.height) * 0.44
-                let center = CGPoint(x: size.width / 2, y: size.height * 0.445)
-                let dim = isDimmed ? 0.4 : 1
+        ZStack {
+            TimelineView(.animation(minimumInterval: 1.0 / 30.0)) { _ in
+                Canvas { canvasContext, size in
+                    let scale = min(size.width, size.height) * 0.44
+                    let center = CGPoint(x: size.width / 2, y: size.height * 0.445)
+                    let dim = isDimmed ? 0.4 : 1
 
-                drawHalo(in: canvasContext, size: size, center: center, scale: scale, dim: dim)
-                drawDots(in: canvasContext, time: time, center: center, scale: scale, dim: dim)
+                    drawHalo(in: canvasContext, size: size, center: center, scale: scale, dim: dim)
+                }
+            }
+            TimelineView(.animation(minimumInterval: 1.0 / 30.0)) { context in
+                Canvas { canvasContext, size in
+                    let time = animationTime(for: context.date.timeIntervalSinceReferenceDate)
+                    let scale = min(size.width, size.height) * 0.44
+                    let center = CGPoint(x: size.width / 2, y: size.height * 0.445)
+                    let dim = isDimmed ? 0.4 : 1
+
+                    drawDots(in: canvasContext, time: time, center: center, scale: scale, dim: dim)
+                }
+            }
+            .scaleEffect(sphereScale)
+            .animation(PrydaMotion.smooth(duration: 0.23), value: sphereScale)
+        }
+        .onAppear {
+            if isPlaying {
+                spinStartReferenceTime = Date.timeIntervalSinceReferenceDate
             }
         }
+        .onChange(of: isPlaying) { _, playing in
+            let now = Date.timeIntervalSinceReferenceDate
+            if playing {
+                spinStartReferenceTime = now
+            } else if let spinStartReferenceTime {
+                accumulatedSpinTime += now - spinStartReferenceTime
+                self.spinStartReferenceTime = nil
+            }
+        }
+    }
+
+    private func animationTime(for currentReferenceTime: TimeInterval) -> TimeInterval {
+        guard let spinStartReferenceTime else {
+            return accumulatedSpinTime
+        }
+
+        return accumulatedSpinTime + (currentReferenceTime - spinStartReferenceTime)
     }
 
     private func drawHalo(in context: GraphicsContext, size: CGSize, center: CGPoint, scale: CGFloat, dim: Double) {

@@ -65,7 +65,7 @@ Use this when you need to find something fast instead of pretending the folder t
 - `PrydaPlayer/Views/Formatting.swift`
   Small shared formatting helpers.
 - `PrydaPlayer/Views/PrydaTheme.swift`
-  Shared dark holosphere palette used by the player, mini-player, browse, and empty states.
+  Shared dark holosphere palette plus reusable motion curve helpers used by the player, mini-player, browse, and empty states.
 
 ## Assets
 

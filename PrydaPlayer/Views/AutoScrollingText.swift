@@ -84,7 +84,7 @@ struct AutoScrollingText: View {
 
             let distance = scrollDistance
             let duration = min(max(Double(distance) / pointsPerSecond, 2.2), 7.5)
-            withAnimation(.easeInOut(duration: duration)) {
+            withAnimation(PrydaMotion.smooth(duration: duration)) {
                 offset = -distance
             }
 
@@ -92,7 +92,7 @@ struct AutoScrollingText: View {
             try? await Task.sleep(for: pauseDuration)
             guard !Task.isCancelled else { return }
 
-            withAnimation(.easeOut(duration: 0.28)) {
+            withAnimation(PrydaMotion.smooth(duration: 0.28)) {
                 offset = 0
             }
 
