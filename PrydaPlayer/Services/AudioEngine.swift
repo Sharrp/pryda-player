@@ -27,6 +27,7 @@ final class AudioEngine {
     private var currentItemObservation: NSKeyValueObservation?
     private var lastSavedSecond: Int = -1
     private var restoredFileID: String?
+    private var pendingLaunchRestorePosition: TimeInterval?
 
     var canGoPrevious: Bool {
         !playbackSequence.isEmpty && (currentSequenceIndex > 0 || currentTime > 0)
@@ -63,14 +64,16 @@ final class AudioEngine {
         await playCurrentSequenceFromCurrentIndex(autoplay: true)
     }
 
-    func restore(file: AudioFile, within folderFiles: [AudioFile], artworkURL: URL?) async {
+    func restore(file: AudioFile, within folderFiles: [AudioFile], artworkURL: URL?, position: TimeInterval? = nil) async {
         AppLogger.audio.info("Restoring file from previous session: \(file.displayName, privacy: .public)")
         errorMessage = nil
         self.artworkURL = artworkURL
+        pendingLaunchRestorePosition = position
 
         let sequence = buildSequence(startingWith: file, from: folderFiles, shuffled: shuffleEnabled)
         guard !sequence.isEmpty else {
             AppLogger.audio.error("Restore skipped because playback sequence is empty")
+            pendingLaunchRestorePosition = nil
             return
         }
 
@@ -210,6 +213,7 @@ final class AudioEngine {
         lastSavedSecond = -1
         restoredFileID = nil
         playbackSession.saveCurrentFileID(file.id)
+        playbackSession.saveCurrentPlaybackPosition(0)
 
         for audioFile in upcomingFiles {
             let didStartAccessing = audioFile.url.startAccessingSecurityScopedResource()
@@ -445,6 +449,19 @@ final class AudioEngine {
     }
 
     private func restorePositionIfNeeded(for file: AudioFile) async {
+        if let pendingLaunchRestorePosition {
+            self.pendingLaunchRestorePosition = nil
+            guard pendingLaunchRestorePosition > 0 else {
+                AppLogger.audio.debug("Launch restore position is zero; starting from beginning")
+                seek(to: 0)
+                return
+            }
+
+            AppLogger.audio.info("Restoring launch playback position for \(file.displayName, privacy: .public) to \(Int(pendingLaunchRestorePosition), privacy: .public)s")
+            seek(to: pendingLaunchRestorePosition)
+            return
+        }
+
         guard file.isMix else {
             AppLogger.audio.debug("Track is not a mix; starting from zero")
             seek(to: 0)
@@ -475,7 +492,13 @@ final class AudioEngine {
     }
 
     private func persistCurrentPlaybackPosition(force: Bool) async {
-        guard let currentFile, currentFile.isMix else {
+        guard let currentFile else {
+            return
+        }
+
+        playbackSession.saveCurrentPlaybackPosition(currentTime)
+
+        guard currentFile.isMix else {
             return
         }
 

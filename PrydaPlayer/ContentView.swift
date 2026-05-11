@@ -144,7 +144,8 @@ struct ContentView: View {
         await audioEngine.restore(
             file: context.file,
             within: context.folderFiles,
-            artworkURL: fileScanner.cachedCoverArtURL
+            artworkURL: fileScanner.cachedCoverArtURL,
+            position: snapshot.currentPlaybackPosition
         )
 
         if snapshot.isNowPlayingPresented {

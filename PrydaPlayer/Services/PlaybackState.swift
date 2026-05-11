@@ -3,6 +3,7 @@ import Foundation
 struct PlaybackSessionSnapshot: Equatable {
     var shuffleEnabled: Bool
     var currentFileID: String?
+    var currentPlaybackPosition: TimeInterval
     var isNowPlayingPresented: Bool
 }
 
@@ -11,6 +12,7 @@ struct PlaybackSessionStore {
     private enum Keys {
         static let shuffleEnabled = "PlaybackSession.shuffleEnabled"
         static let currentFileID = "PlaybackSession.currentFileID"
+        static let currentPlaybackPosition = "PlaybackSession.currentPlaybackPosition"
         static let isNowPlayingPresented = "PlaybackSession.isNowPlayingPresented"
     }
 
@@ -24,6 +26,7 @@ struct PlaybackSessionStore {
         PlaybackSessionSnapshot(
             shuffleEnabled: defaults.bool(forKey: Keys.shuffleEnabled),
             currentFileID: defaults.string(forKey: Keys.currentFileID),
+            currentPlaybackPosition: defaults.double(forKey: Keys.currentPlaybackPosition),
             isNowPlayingPresented: defaults.bool(forKey: Keys.isNowPlayingPresented)
         )
     }
@@ -34,6 +37,10 @@ struct PlaybackSessionStore {
 
     func saveCurrentFileID(_ fileID: String) {
         defaults.set(fileID, forKey: Keys.currentFileID)
+    }
+
+    func saveCurrentPlaybackPosition(_ position: TimeInterval) {
+        defaults.set(max(0, position), forKey: Keys.currentPlaybackPosition)
     }
 
     func saveNowPlayingPresented(_ isPresented: Bool) {

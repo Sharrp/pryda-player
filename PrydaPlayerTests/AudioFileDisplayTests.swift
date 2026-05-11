@@ -185,11 +185,13 @@ struct AudioFileDisplayTests {
         let store = PlaybackSessionStore(defaults: defaults)
         store.saveShuffleEnabled(true)
         store.saveCurrentFileID("file-id")
+        store.saveCurrentPlaybackPosition(123.4)
         store.saveNowPlayingPresented(true)
 
         #expect(store.snapshot == PlaybackSessionSnapshot(
             shuffleEnabled: true,
             currentFileID: "file-id",
+            currentPlaybackPosition: 123.4,
             isNowPlayingPresented: true
         ))
     }
