@@ -115,9 +115,11 @@ private struct AudioFileRow: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text(file.titleName)
                     .foregroundStyle(PrydaTheme.ink)
-                Text(file.displayArtistName)
+                Text(file.displayArtistEventName)
                     .font(.subheadline)
                     .foregroundStyle(PrydaTheme.inkDim)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
                 HStack(spacing: 8) {
                     if file.isMix {
                         Text("Mix")

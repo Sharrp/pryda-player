@@ -121,15 +121,16 @@ struct NowPlayingView: View {
                 .textCase(.uppercase)
                 .foregroundStyle(PrydaTheme.inkDim)
                 .lineLimit(1)
-                .minimumScaleFactor(0.75)
+                .truncationMode(.tail)
 
-            Text(audioEngine.currentFile?.titleName ?? "Nothing playing")
-                .font(.custom("Avenir Next", size: 30).weight(.medium))
-                .lineSpacing(0)
-                .foregroundStyle(PrydaTheme.ink)
-                .multilineTextAlignment(.leading)
-                .lineLimit(3)
-                .minimumScaleFactor(0.72)
+            AutoScrollingText(
+                text: audioEngine.currentFile?.titleName ?? "Nothing playing",
+                font: .custom("Avenir Next", size: 30).weight(.medium),
+                foregroundStyle: PrydaTheme.ink,
+                lineHeight: 38,
+                pointsPerSecond: 70
+            )
+            .frame(height: 38)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -173,15 +174,7 @@ struct NowPlayingView: View {
     }
 
     private var metaLine: String {
-        guard let file = audioEngine.currentFile else {
-            return "ERIC PRYDZ"
-        }
-
-        guard let folder = displayFolderName(for: file) else {
-            return "ERIC PRYDZ"
-        }
-
-        return "ERIC PRYDZ · \(folder)"
+        audioEngine.currentFile?.displayArtistEventName ?? "Eric Prydz"
     }
 
     private var histogramSeed: Int {

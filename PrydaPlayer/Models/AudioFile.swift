@@ -14,10 +14,35 @@ struct AudioFile: Identifiable, Hashable, Sendable {
 
     var id: String { url.absoluteString }
     var displayArtistName: String { artistName ?? "Eric Prydz" }
+    var displayEventName: String? {
+        guard let eventName, !eventName.isEmpty else {
+            return nil
+        }
 
-    static func make(url: URL, parentFolder: String, duration: TimeInterval?, isMix: Bool) -> AudioFile {
+        guard let trackNumber, eventName.range(of: #"^ER\d+$"#, options: [.caseInsensitive, .regularExpression]) != nil else {
+            return eventName
+        }
+
+        return "\(eventName)/\(trackNumber)"
+    }
+
+    var displayArtistEventName: String {
+        guard let displayEventName else {
+            return displayArtistName
+        }
+
+        return "\(displayArtistName) • \(displayEventName)"
+    }
+
+    static func make(
+        url: URL,
+        parserPath: String? = nil,
+        parentFolder: String,
+        duration: TimeInterval?,
+        isMix: Bool
+    ) -> AudioFile {
         let filename = url.deletingPathExtension().lastPathComponent
-        let parsed = FilenameEnricher.enrich(FilenameParser.parse(path: url.path(percentEncoded: false)))
+        let parsed = FilenameEnricher.enrich(FilenameParser.parse(path: parserPath ?? url.path(percentEncoded: false)))
 
         return AudioFile(
             url: url,

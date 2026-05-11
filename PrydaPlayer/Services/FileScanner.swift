@@ -81,11 +81,13 @@ final class FileScanner {
             try requestDownloadIfNeeded(for: url)
             let duration = try await durationForFile(at: url)
             let relativeParent = url.deletingLastPathComponent().path.replacingOccurrences(of: rootURL.path, with: "")
+            let parserPath = url.path.replacingOccurrences(of: rootURL.path + "/", with: "")
             let pathComponents = url.pathComponents.map { $0.lowercased() }
             let isMix = pathComponents.contains("mixes") || (duration ?? 0) > 20 * 60
 
             let file = AudioFile.make(
                 url: url,
+                parserPath: parserPath,
                 parentFolder: relativeParent.isEmpty ? "/" : relativeParent,
                 duration: duration,
                 isMix: isMix

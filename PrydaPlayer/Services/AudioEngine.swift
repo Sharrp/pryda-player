@@ -399,15 +399,10 @@ final class AudioEngine {
 
         var nowPlayingInfo: [String: Any] = [
             MPMediaItemPropertyTitle: currentFile.titleName,
+            MPMediaItemPropertyArtist: currentFile.displayArtistEventName,
             MPNowPlayingInfoPropertyElapsedPlaybackTime: currentTime,
             MPNowPlayingInfoPropertyPlaybackRate: isPlaying ? 1.0 : 0.0
         ]
-
-        if let artistName = currentFile.artistName {
-            nowPlayingInfo[MPMediaItemPropertyArtist] = artistName
-        } else {
-            nowPlayingInfo[MPMediaItemPropertyAlbumTitle] = currentFile.parentFolder
-        }
 
         if duration > 0 {
             nowPlayingInfo[MPMediaItemPropertyPlaybackDuration] = duration

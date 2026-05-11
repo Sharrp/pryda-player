@@ -8,18 +8,24 @@ struct MiniPlayerView: View {
             MiniSphereBadge(isPlaying: audioEngine.isPlaying)
 
             VStack(alignment: .leading, spacing: 3) {
-                Text(audioEngine.currentFile?.titleName ?? "Nothing playing")
-                    .font(.system(.subheadline, design: .rounded).weight(.semibold))
-                    .foregroundStyle(PrydaTheme.ink)
-                    .lineLimit(1)
+                AutoScrollingText(
+                    text: audioEngine.currentFile?.titleName ?? "Nothing playing",
+                    font: .system(.subheadline, design: .rounded).weight(.semibold),
+                    foregroundStyle: PrydaTheme.ink,
+                    lineHeight: 20,
+                    pointsPerSecond: 72
+                )
+                .frame(height: 20)
 
-                Text(audioEngine.currentFile?.displayArtistName ?? "Eric Prydz")
+                Text(audioEngine.currentFile?.displayArtistEventName ?? "Eric Prydz")
                     .font(.system(size: 11, weight: .medium, design: .monospaced))
                     .tracking(0.8)
                     .textCase(.uppercase)
                     .foregroundStyle(PrydaTheme.inkDim)
                     .lineLimit(1)
+                    .truncationMode(.tail)
             }
+            .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
 
             Spacer()
 

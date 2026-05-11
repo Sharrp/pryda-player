@@ -1,0 +1,100 @@
+import SwiftUI
+
+struct AutoScrollingText: View {
+    let text: String
+    var font: Font
+    var foregroundStyle = PrydaTheme.ink
+    var lineHeight: CGFloat = 24
+    var pauseDuration: Duration = .seconds(1.6)
+    var pointsPerSecond: Double = 62
+
+    @State private var textWidth: CGFloat = 0
+    @State private var containerWidth: CGFloat = 0
+    @State private var offset: CGFloat = 0
+
+    var body: some View {
+        GeometryReader { proxy in
+            ZStack(alignment: .leading) {
+                Text(text)
+                    .font(font)
+                    .lineLimit(1)
+                    .foregroundStyle(foregroundStyle)
+                    .fixedSize(horizontal: true, vertical: false)
+                    .offset(x: offset)
+                    .background {
+                        GeometryReader { textProxy in
+                            Color.clear
+                                .onAppear {
+                                    textWidth = textProxy.size.width
+                                }
+                                .onChange(of: textProxy.size.width) { _, newValue in
+                                    textWidth = newValue
+                                }
+                        }
+                    }
+            }
+                .frame(width: proxy.size.width, height: lineHeight, alignment: .leading)
+                .clipped()
+                .onAppear {
+                    containerWidth = proxy.size.width
+                }
+                .onChange(of: proxy.size.width) { _, newValue in
+                    containerWidth = newValue
+                }
+        }
+        .frame(height: lineHeight)
+        .onChange(of: text) { _, _ in
+            var transaction = Transaction()
+            transaction.disablesAnimations = true
+            withTransaction(transaction) {
+                offset = 0
+            }
+            textWidth = 0
+        }
+        .onChange(of: overflowDistance) { _, newValue in
+            guard newValue <= 1 else { return }
+            offset = 0
+        }
+        .task(id: animationID) {
+            await runAnimationLoop()
+        }
+        .accessibilityLabel(text)
+    }
+
+    private var animationID: String {
+        "\(text)|\(Int(textWidth.rounded()))|\(Int(containerWidth.rounded()))"
+    }
+
+    private var overflowDistance: CGFloat {
+        max(textWidth - containerWidth, 0)
+    }
+
+    @MainActor
+    private func runAnimationLoop() async {
+        offset = 0
+
+        guard textWidth > 0, containerWidth > 0, overflowDistance > 1 else {
+            return
+        }
+
+        while !Task.isCancelled {
+            try? await Task.sleep(for: pauseDuration)
+            guard !Task.isCancelled else { return }
+
+            let duration = min(max(Double(overflowDistance) / pointsPerSecond, 2.2), 7.5)
+            withAnimation(.easeInOut(duration: duration)) {
+                offset = -overflowDistance
+            }
+
+            try? await Task.sleep(for: .seconds(duration))
+            try? await Task.sleep(for: pauseDuration)
+            guard !Task.isCancelled else { return }
+
+            withAnimation(.easeOut(duration: 0.28)) {
+                offset = 0
+            }
+
+            try? await Task.sleep(for: .seconds(0.28))
+        }
+    }
+}

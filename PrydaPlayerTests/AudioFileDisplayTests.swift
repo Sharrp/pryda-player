@@ -1,0 +1,121 @@
+import Foundation
+import Testing
+@testable import PrydaPlayer
+
+struct AudioFileDisplayTests {
+    @Test("Displays artist and event separated by dot")
+    func displaysArtistAndEvent() {
+        let file = AudioFile(
+            url: URL(fileURLWithPath: "/tmp/ER28/1 - ID.mp3"),
+            filename: "1 - ID",
+            displayName: "Eric Prydz - Epic Radio 28 ID",
+            artistName: "Eric Prydz",
+            titleName: "Epic Radio 28 ID",
+            eventName: "ER28",
+            trackNumber: 1,
+            isMix: false,
+            parentFolder: "/ER28",
+            duration: nil
+        )
+
+        #expect(file.displayArtistEventName == "Eric Prydz • ER28/1")
+    }
+
+    @Test("Displays artist only without event")
+    func displaysArtistOnlyWithoutEvent() {
+        let file = AudioFile(
+            url: URL(fileURLWithPath: "/tmp/On Off.m4a"),
+            filename: "On Off",
+            displayName: "Cirez D - On Off",
+            artistName: "Cirez D",
+            titleName: "On Off",
+            eventName: nil,
+            trackNumber: nil,
+            isMix: false,
+            parentFolder: "/",
+            duration: nil
+        )
+
+        #expect(file.displayArtistEventName == "Cirez D")
+    }
+
+    @Test("Enriches scanned Epic Radio IDs")
+    func enrichesScannedEpicRadioID() {
+        let file = AudioFile.make(
+            url: URL(fileURLWithPath: "/tmp/ER26/1 - ID.mp3"),
+            parentFolder: "/ER26",
+            duration: nil,
+            isMix: false
+        )
+
+        #expect(file.titleName == "Epic Radio 26 ID")
+        #expect(file.displayArtistEventName == "Eric Prydz • ER26/1")
+    }
+
+    @Test("Does not enrich from parent folder fallback")
+    func doesNotEnrichFromParentFolderFallback() {
+        let file = AudioFile.make(
+            url: URL(fileURLWithPath: "/tmp/1 - ID.mp3"),
+            parentFolder: "/ER26",
+            duration: nil,
+            isMix: false
+        )
+
+        #expect(file.titleName == "ID")
+        #expect(file.displayArtistEventName == "Eric Prydz")
+    }
+
+    @Test("Enriches Epic Radio IDs from parser path")
+    func enrichesEpicRadioIDFromParserPath() {
+        let file = AudioFile.make(
+            url: URL(fileURLWithPath: "/tmp/1 - ID.mp3"),
+            parserPath: "ER26/1 - ID.mp3",
+            parentFolder: "/ER26",
+            duration: nil,
+            isMix: false
+        )
+
+        #expect(file.titleName == "Epic Radio 26 ID")
+        #expect(file.displayArtistEventName == "Eric Prydz • ER26/1")
+    }
+
+    @Test("Displays default artist before Epic Radio event")
+    func displaysDefaultArtistBeforeEpicRadioEvent() {
+        let file = AudioFile.make(
+            url: URL(fileURLWithPath: "/tmp/ER25/2 - Sonar Barca 2025.m4a"),
+            parentFolder: "/ER25",
+            duration: nil,
+            isMix: false
+        )
+
+        #expect(file.titleName == "Sonar Barca 2025")
+        #expect(file.displayArtistEventName == "Eric Prydz • ER25/2")
+    }
+
+    @Test("Does not display event from parent folder fallback")
+    func doesNotDisplayEventFromParentFolderFallback() {
+        let file = AudioFile.make(
+            url: URL(fileURLWithPath: "/tmp/2 - Sonar Barca 2025.m4a"),
+            parentFolder: "/ER25",
+            duration: nil,
+            isMix: false
+        )
+
+        #expect(file.titleName == "Sonar Barca 2025")
+        #expect(file.displayArtistEventName == "Eric Prydz")
+    }
+
+    @Test("Displays default artist before event from parser path")
+    func displaysDefaultArtistBeforeParserPathEvent() {
+        let file = AudioFile.make(
+            url: URL(fileURLWithPath: "/tmp/2 - Sonar Barca 2025.m4a"),
+            parserPath: "ER25/2 - Sonar Barca 2025.m4a",
+            parentFolder: "/ER25",
+            duration: nil,
+            isMix: false
+        )
+
+        #expect(file.titleName == "Sonar Barca 2025")
+        #expect(file.displayArtistEventName == "Eric Prydz • ER25/2")
+    }
+}
