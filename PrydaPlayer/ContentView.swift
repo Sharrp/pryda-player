@@ -34,7 +34,7 @@ struct ContentView: View {
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     if folderAccess.selectedFolderURL != nil {
-                        Button("Choose Folder") {
+                        Button("Media Location") {
                             isPresentingFolderPicker = true
                         }
                     }
@@ -77,7 +77,7 @@ struct ContentView: View {
             get: { folderAccess.bookmarkInvalidated },
             set: { folderAccess.bookmarkInvalidated = $0 }
         )) {
-            Button("Choose Folder") {
+            Button("Media Location") {
                 isPresentingFolderPicker = true
             }
             Button("Not Now", role: .cancel) {}
@@ -92,7 +92,7 @@ struct ContentView: View {
                 .font(.system(size: 54))
                 .foregroundStyle(PrydaTheme.accent)
 
-            Text("Choose your iCloud music folder")
+            Text("Choose your media location")
                 .font(.title2.weight(.semibold))
                 .foregroundStyle(PrydaTheme.ink)
 
@@ -109,7 +109,7 @@ struct ContentView: View {
                     .padding(.horizontal, 20)
             }
 
-            Button("Choose Folder") {
+            Button("Media Location") {
                 isPresentingFolderPicker = true
             }
             .buttonStyle(.borderedProminent)

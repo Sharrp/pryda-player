@@ -14,7 +14,6 @@ struct BrowseView: View {
                     artworkURL: fileScanner.cachedCoverArtURL,
                     audioEngine: audioEngine,
                     isRoot: true,
-                    folderPath: fileScanner.libraryPathDescription ?? rootFolder.url.path(percentEncoded: false),
                     onFirstPlaybackStarted: onFirstPlaybackStarted
                 )
                 .refreshable {
@@ -44,48 +43,13 @@ private struct FolderDetailView: View {
     let artworkURL: URL?
     let audioEngine: AudioEngine
     let isRoot: Bool
-    let folderPath: String
     let onFirstPlaybackStarted: () -> Void
+    @State private var selectedSubfolder: Folder?
 
     var body: some View {
         List {
-            if isRoot {
-                Section("Library") {
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text(folderPath)
-                            .font(.footnote)
-                            .foregroundStyle(PrydaTheme.inkDim)
-                            .textSelection(.enabled)
-
-                        Text("\(folder.fileCount) audio files")
-                            .font(.subheadline.weight(.medium))
-                            .foregroundStyle(PrydaTheme.ink)
-                    }
-                    .padding(.vertical, 4)
-                }
-            }
-
-            if !folder.sortedSubfolders.isEmpty {
-                Section("Folders") {
-                    ForEach(folder.sortedSubfolders) { subfolder in
-                        NavigationLink(subfolder.name) {
-                            FolderDetailView(
-                                folder: subfolder,
-                                artworkURL: artworkURL,
-                                audioEngine: audioEngine,
-                                isRoot: false,
-                                folderPath: folderPath,
-                                onFirstPlaybackStarted: onFirstPlaybackStarted
-                            )
-                            .navigationTitle(subfolder.name)
-                        }
-                        .badge(subfolder.fileCount)
-                    }
-                }
-            }
-
-            if !folder.sortedFiles.isEmpty {
-                Section("Tracks") {
+            Section {
+                if !folder.sortedFiles.isEmpty {
                     ForEach(folder.sortedFiles) { file in
                         Button {
                             Task {
@@ -100,13 +64,71 @@ private struct FolderDetailView: View {
                         }
                         .buttonStyle(.plain)
                     }
+                } else {
+                    ContentUnavailableView(
+                        "No tracks here",
+                        systemImage: "music.note.list",
+                        description: Text(folder.sortedSubfolders.isEmpty
+                                          ? "This folder is empty. A bold artistic choice, but not very playable."
+                                          : "Open the folder menu to jump into a child folder with tracks.")
+                    )
+                    .foregroundStyle(PrydaTheme.inkDim)
                 }
+            } header: {
+                tracksHeader
             }
         }
         .navigationTitle(isRoot ? "Library" : folder.name)
+        .navigationDestination(item: $selectedSubfolder) { subfolder in
+            FolderDetailView(
+                folder: subfolder,
+                artworkURL: artworkURL,
+                audioEngine: audioEngine,
+                isRoot: false,
+                onFirstPlaybackStarted: onFirstPlaybackStarted
+            )
+            .navigationTitle(subfolder.name)
+        }
         .scrollContentBackground(.hidden)
         .background(PrydaTheme.background)
         .foregroundStyle(PrydaTheme.ink)
+    }
+
+    private var tracksHeader: some View {
+        HStack {
+            Text("Tracks")
+
+            Spacer()
+
+            if folder.sortedSubfolders.isEmpty {
+                folderHeaderLabel
+            } else {
+                Menu {
+                    ForEach(folder.sortedSubfolders) { subfolder in
+                        Button {
+                            selectedSubfolder = subfolder
+                        } label: {
+                            Text(subfolder.name)
+                        }
+                    }
+                } label: {
+                    HStack(spacing: 6) {
+                        folderHeaderLabel
+                        Image(systemName: "chevron.down")
+                            .font(.caption.weight(.semibold))
+                    }
+                }
+                .buttonStyle(.plain)
+            }
+        }
+    }
+
+    private var folderHeaderLabel: some View {
+        Text(folder.name)
+            .lineLimit(1)
+            .truncationMode(.middle)
+            .textCase(nil)
+            .foregroundStyle(PrydaTheme.accent)
     }
 }
 

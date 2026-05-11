@@ -57,7 +57,7 @@ Use this when you need to find something fast instead of pretending the folder t
 ## Views
 
 - `PrydaPlayer/Views/BrowseView.swift`
-  Folder/file browser and tap-to-play entrypoint.
+  Track list and folder navigation entrypoint; child folders are selected from the track section header instead of a separate folder list.
 - `PrydaPlayer/Views/NowPlayingView.swift`
   Full player UI.
 - `PrydaPlayer/Views/MiniPlayerView.swift`

@@ -11,14 +11,12 @@ final class FileScanner {
     var isScanning = false
     var lastErrorMessage: String?
     var cachedCoverArtURL: URL?
-    var libraryPathDescription: String?
 
     func scanSelectedFolder(using folderAccess: FolderAccess) async {
         guard let folderURL = folderAccess.selectedFolderURL else {
             AppLogger.fileScanner.info("Scan skipped because no folder is selected")
             rootFolder = nil
             cachedCoverArtURL = nil
-            libraryPathDescription = nil
             return
         }
 
@@ -27,7 +25,6 @@ final class FileScanner {
         defer { isScanning = false }
 
         do {
-            libraryPathDescription = folderURL.path(percentEncoded: false)
             let folder = try await scanFolder(at: folderURL, relativeTo: folderURL)
             rootFolder = folder
             cachedCoverArtURL = try await cacheCoverArtIfNeeded(in: folderURL)
