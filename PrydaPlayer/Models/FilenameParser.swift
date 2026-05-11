@@ -10,7 +10,11 @@ struct FilenameParser {
         var event = parentEvent
         var trackNumber: Int?
 
-        if let numbered = parseNumberedPrefix(from: workingName) {
+        if let eventNumbered = parseEventNumberedPrefix(from: workingName) {
+            event = eventNumbered.event
+            trackNumber = eventNumbered.trackNumber
+            workingName = eventNumbered.remainder
+        } else if let numbered = parseNumberedPrefix(from: workingName) {
             trackNumber = numbered.trackNumber
             workingName = numbered.remainder
         }
@@ -35,6 +39,18 @@ struct FilenameParser {
             return nil
         }
         return component
+    }
+
+    private static func parseEventNumberedPrefix(from value: String) -> (event: String, trackNumber: Int, remainder: String)? {
+        guard let match = value.firstMatch(of: /^([A-Za-z]{2}\d+)[:\/](\d+)\s*-\s*(.+)$/) else {
+            return nil
+        }
+
+        guard let trackNumber = Int(match.2) else {
+            return nil
+        }
+
+        return (String(match.1), trackNumber, String(match.3).trimmed)
     }
 
     private static func parseNumberedPrefix(from value: String) -> (trackNumber: Int, remainder: String)? {
@@ -93,6 +109,7 @@ struct ParsedFilename: Hashable, Sendable {
         }
         return "\(artist) - \(name)"
     }
+
 }
 
 private extension String {

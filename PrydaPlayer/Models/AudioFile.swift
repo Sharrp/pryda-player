@@ -15,23 +15,13 @@ struct AudioFile: Identifiable, Hashable, Sendable {
     var id: String { url.absoluteString }
     var displayArtistName: String { artistName ?? "Eric Prydz" }
     var displayEventName: String? {
-        guard let eventName, !eventName.isEmpty else {
-            return nil
-        }
-
-        guard let trackNumber, eventName.range(of: #"^ER\d+$"#, options: [.caseInsensitive, .regularExpression]) != nil else {
-            return eventName
-        }
-
-        return "\(eventName)/\(trackNumber)"
+        Self.formattedEventName(eventName, trackNumber: trackNumber)
     }
 
     var displayArtistEventName: String {
-        guard let displayEventName else {
-            return displayArtistName
-        }
-
-        return "\(displayArtistName) • \(displayEventName)"
+        [displayArtistName, displayEventName]
+            .compactMap { $0 }
+            .joined(separator: " • ")
     }
 
     static func make(
@@ -42,12 +32,13 @@ struct AudioFile: Identifiable, Hashable, Sendable {
         isMix: Bool
     ) -> AudioFile {
         let filename = url.deletingPathExtension().lastPathComponent
-        let parsed = FilenameEnricher.enrich(FilenameParser.parse(path: parserPath ?? url.path(percentEncoded: false)))
+        let sourcePath = parserPath ?? url.path(percentEncoded: false)
+        let parsed = FilenameEnricher.enrich(FilenameParser.parse(path: sourcePath))
 
         return AudioFile(
             url: url,
             filename: filename,
-            displayName: parsed.displayName,
+            displayName: displayName(for: parsed),
             artistName: parsed.artist,
             titleName: parsed.name,
             eventName: parsed.event,
@@ -56,5 +47,26 @@ struct AudioFile: Identifiable, Hashable, Sendable {
             parentFolder: parentFolder,
             duration: duration
         )
+    }
+
+    private static func displayName(for parsed: ParsedFilename) -> String {
+        let artistName = parsed.artist ?? "Eric Prydz"
+        guard let eventName = formattedEventName(parsed.event, trackNumber: parsed.trackNumber) else {
+            return parsed.displayName
+        }
+
+        return "\(artistName) • \(eventName) - \(parsed.name)"
+    }
+
+    private static func formattedEventName(_ eventName: String?, trackNumber: Int?) -> String? {
+        guard let eventName, !eventName.isEmpty else {
+            return nil
+        }
+
+        guard let trackNumber, eventName.range(of: #"^ER\d+$"#, options: [.caseInsensitive, .regularExpression]) != nil else {
+            return eventName
+        }
+
+        return "\(eventName)/\(trackNumber)"
     }
 }

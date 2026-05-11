@@ -49,6 +49,7 @@ struct AudioFileDisplayTests {
         )
 
         #expect(file.titleName == "Epic Radio 26 ID")
+        #expect(file.displayName == "Eric Prydz • ER26/1 - Epic Radio 26 ID")
         #expect(file.displayArtistEventName == "Eric Prydz • ER26/1")
     }
 
@@ -76,6 +77,21 @@ struct AudioFileDisplayTests {
         )
 
         #expect(file.titleName == "Epic Radio 26 ID")
+        #expect(file.displayName == "Eric Prydz • ER26/1 - Epic Radio 26 ID")
+        #expect(file.displayArtistEventName == "Eric Prydz • ER26/1")
+    }
+
+    @Test("Enriches flattened Epic Radio IDs")
+    func enrichesFlattenedEpicRadioID() {
+        let file = AudioFile.make(
+            url: URL(fileURLWithPath: "/tmp/ER26:1 - ID.mp3"),
+            parentFolder: "/",
+            duration: nil,
+            isMix: false
+        )
+
+        #expect(file.titleName == "Epic Radio 26 ID")
+        #expect(file.displayName == "Eric Prydz • ER26/1 - Epic Radio 26 ID")
         #expect(file.displayArtistEventName == "Eric Prydz • ER26/1")
     }
 
@@ -89,6 +105,7 @@ struct AudioFileDisplayTests {
         )
 
         #expect(file.titleName == "Sonar Barca 2025")
+        #expect(file.displayName == "Eric Prydz • ER25/2 - Sonar Barca 2025")
         #expect(file.displayArtistEventName == "Eric Prydz • ER25/2")
     }
 
@@ -116,6 +133,7 @@ struct AudioFileDisplayTests {
         )
 
         #expect(file.titleName == "Sonar Barca 2025")
+        #expect(file.displayName == "Eric Prydz • ER25/2 - Sonar Barca 2025")
         #expect(file.displayArtistEventName == "Eric Prydz • ER25/2")
     }
 }

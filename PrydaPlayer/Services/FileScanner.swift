@@ -80,15 +80,15 @@ final class FileScanner {
 
             try requestDownloadIfNeeded(for: url)
             let duration = try await durationForFile(at: url)
-            let relativeParent = url.deletingLastPathComponent().path.replacingOccurrences(of: rootURL.path, with: "")
-            let parserPath = url.path.replacingOccurrences(of: rootURL.path + "/", with: "")
+            let parserPath = relativePath(for: url, relativeTo: rootURL)
+            let relativeParent = parentPath(from: parserPath)
             let pathComponents = url.pathComponents.map { $0.lowercased() }
             let isMix = pathComponents.contains("mixes") || (duration ?? 0) > 20 * 60
 
             let file = AudioFile.make(
                 url: url,
                 parserPath: parserPath,
-                parentFolder: relativeParent.isEmpty ? "/" : relativeParent,
+                parentFolder: relativeParent,
                 duration: duration,
                 isMix: isMix
             )
@@ -102,6 +102,26 @@ final class FileScanner {
             subfolders: folders.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending },
             files: files.sorted { $0.displayName.localizedCaseInsensitiveCompare($1.displayName) == .orderedAscending }
         )
+    }
+
+    private func relativePath(for url: URL, relativeTo rootURL: URL) -> String {
+        let filePath = url.standardizedFileURL.path(percentEncoded: false)
+        let rootPath = rootURL.standardizedFileURL.path(percentEncoded: false)
+
+        guard filePath.hasPrefix(rootPath + "/") else {
+            return url.lastPathComponent
+        }
+
+        return String(filePath.dropFirst(rootPath.count + 1))
+    }
+
+    private func parentPath(from parserPath: String) -> String {
+        let parent = URL(fileURLWithPath: parserPath)
+            .deletingLastPathComponent()
+            .path(percentEncoded: false)
+            .trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+
+        return parent.isEmpty ? "/" : "/" + parent
     }
 
     private func durationForFile(at url: URL) async throws -> TimeInterval? {

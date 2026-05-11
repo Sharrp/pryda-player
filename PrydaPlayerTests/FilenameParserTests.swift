@@ -20,6 +20,20 @@ struct FilenameParserTests {
                 trackNumber: 1
             ),
             FilenameParseExpectation(
+                path: "ER26:1 - ID.mp3",
+                name: "ID",
+                artist: nil,
+                event: "ER26",
+                trackNumber: 1
+            ),
+            FilenameParseExpectation(
+                path: "ER25:3 - Exit 2025.m4a",
+                name: "Exit 2025",
+                artist: nil,
+                event: "ER25",
+                trackNumber: 3
+            ),
+            FilenameParseExpectation(
                 path: "Cirez D – On Off (Pryda Remix).m4a",
                 name: "On Off (Pryda Remix)",
                 artist: "Cirez D",
