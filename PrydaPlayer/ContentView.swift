@@ -20,7 +20,11 @@ struct ContentView: View {
                     BrowseView(
                         folderAccess: folderAccess,
                         fileScanner: fileScanner,
-                        audioEngine: audioEngine
+                        audioEngine: audioEngine,
+                        onFirstPlaybackStarted: {
+                            nowPlayingDetent = .large
+                            isPresentingNowPlaying = true
+                        }
                     )
                 }
             }

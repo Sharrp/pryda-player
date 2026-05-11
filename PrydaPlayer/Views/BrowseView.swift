@@ -4,6 +4,7 @@ struct BrowseView: View {
     let folderAccess: FolderAccess
     let fileScanner: FileScanner
     let audioEngine: AudioEngine
+    var onFirstPlaybackStarted: () -> Void = {}
 
     var body: some View {
         Group {
@@ -13,7 +14,8 @@ struct BrowseView: View {
                     artworkURL: fileScanner.cachedCoverArtURL,
                     audioEngine: audioEngine,
                     isRoot: true,
-                    folderPath: fileScanner.libraryPathDescription ?? rootFolder.url.path(percentEncoded: false)
+                    folderPath: fileScanner.libraryPathDescription ?? rootFolder.url.path(percentEncoded: false),
+                    onFirstPlaybackStarted: onFirstPlaybackStarted
                 )
                 .refreshable {
                     await fileScanner.scanSelectedFolder(using: folderAccess)
@@ -43,6 +45,7 @@ private struct FolderDetailView: View {
     let audioEngine: AudioEngine
     let isRoot: Bool
     let folderPath: String
+    let onFirstPlaybackStarted: () -> Void
 
     var body: some View {
         List {
@@ -71,7 +74,8 @@ private struct FolderDetailView: View {
                                 artworkURL: artworkURL,
                                 audioEngine: audioEngine,
                                 isRoot: false,
-                                folderPath: folderPath
+                                folderPath: folderPath,
+                                onFirstPlaybackStarted: onFirstPlaybackStarted
                             )
                             .navigationTitle(subfolder.name)
                         }
@@ -85,7 +89,11 @@ private struct FolderDetailView: View {
                     ForEach(folder.sortedFiles) { file in
                         Button {
                             Task {
+                                let shouldPresentNowPlaying = audioEngine.currentFile == nil
                                 await audioEngine.play(file: file, within: folder.sortedFiles, artworkURL: artworkURL)
+                                if shouldPresentNowPlaying {
+                                    onFirstPlaybackStarted()
+                                }
                             }
                         } label: {
                             AudioFileRow(file: file)
