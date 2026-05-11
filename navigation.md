@@ -8,6 +8,8 @@ Use this when you need to find something fast instead of pretending the folder t
   Main app source.
 - `PrydaPlayer.xcodeproj/`
   Generated Xcode project. Do not hand-edit unless absolutely necessary.
+- `PrydaPlayerTests/`
+  Unit tests for focused app behavior, starting with filename parsing.
 - `project.yml`
   XcodeGen source of truth for the project structure and target settings.
 - `idea.md`
@@ -76,6 +78,8 @@ Use this when you need to find something fast instead of pretending the folder t
 
 ## Usual edit paths
 
+- Filename parser changes:
+  `PrydaPlayer/Models/AudioFile.swift` / parser model files, then `PrydaPlayerTests/FilenameParserTests.swift`.
 - Folder picking broken on device:
   `FolderAccess.swift`, `ContentView.swift`, then check logs via `AppLogger`.
 - Scan finds nothing / iCloud weirdness:
