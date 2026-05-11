@@ -12,13 +12,18 @@ struct NowPlayingView: View {
                     .padding(.top, 12)
 
                 VStack(spacing: 10) {
-                    Text(audioEngine.currentFile?.displayName ?? "Nothing playing")
+                    Text(audioEngine.currentFile?.titleName ?? "Nothing playing")
                         .font(.title2.weight(.bold))
                         .multilineTextAlignment(.center)
+
+                    Text(audioEngine.currentFile?.displayArtistName ?? "Choose a folder to start.")
+                        .font(.headline)
+                        .foregroundStyle(.secondary)
 
                     Text(audioEngine.currentFile?.parentFolder ?? "Choose a folder to start.")
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
                 }
 
                 VStack(spacing: 8) {

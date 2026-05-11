@@ -1,16 +1,16 @@
 # Pryda Player
-
 A personal iOS music player fine-tuned for the Eric Prydz universe (Pryda, Cirez D, Eric Prydz, Tonja Holma, and other aliases).
 
 ## Core Principles
-
 - Native iOS app, SwiftUI + AVFoundation
 - Personal tool — runs from Xcode, no distribution
 - Single iCloud Drive folder as the source of truth for everything: tracks, metadata, playlists, covers
 - Everything is editable from Finder on Mac
 
-## Audio
+## UI
+Some key aspects: easy navigation, stress-free scribbing, minimalistic, fresh (comparing to mainstream behemotes).
 
+## Audio
 - Formats: M4A and MP3
 - Gapless playback via AVQueuePlayer
 - Background playback with lock screen / Control Center integration (MPNowPlayingInfoCenter, MPRemoteCommandCenter)
@@ -19,7 +19,7 @@ A personal iOS music player fine-tuned for the Eric Prydz universe (Pryda, Cirez
 ## Content Model
 
 ### Mixes vs Tracks
-- **Mixes:** resume from last position on next play
+- **Mixes:** resume from last position on next play, show tracklist (using 1001tracklist format)
 - **Tracks:** always start from the beginning
 - Detection: files in a `Mixes/` subfolder are mixes; files >20 min outside that folder are also treated as mixes; everything else is a track
 
@@ -33,7 +33,6 @@ A personal iOS music player fine-tuned for the Eric Prydz universe (Pryda, Cirez
 ### Album Art
 - Single default `cover.jpg` in the root folder for MVP
 - App crops and resizes on first read, caches internally
-- No auto-generation
 
 ## Organization
 

@@ -4,7 +4,6 @@ struct BrowseView: View {
     let folderAccess: FolderAccess
     let fileScanner: FileScanner
     let audioEngine: AudioEngine
-    let presentNowPlaying: () -> Void
 
     var body: some View {
         Group {
@@ -13,7 +12,6 @@ struct BrowseView: View {
                     folder: rootFolder,
                     artworkURL: fileScanner.cachedCoverArtURL,
                     audioEngine: audioEngine,
-                    presentNowPlaying: presentNowPlaying,
                     isRoot: true,
                     folderPath: fileScanner.libraryPathDescription ?? rootFolder.url.path(percentEncoded: false)
                 )
@@ -38,7 +36,6 @@ private struct FolderDetailView: View {
     let folder: Folder
     let artworkURL: URL?
     let audioEngine: AudioEngine
-    let presentNowPlaying: () -> Void
     let isRoot: Bool
     let folderPath: String
 
@@ -67,7 +64,6 @@ private struct FolderDetailView: View {
                                 folder: subfolder,
                                 artworkURL: artworkURL,
                                 audioEngine: audioEngine,
-                                presentNowPlaying: presentNowPlaying,
                                 isRoot: false,
                                 folderPath: folderPath
                             )
@@ -84,7 +80,6 @@ private struct FolderDetailView: View {
                         Button {
                             Task {
                                 await audioEngine.play(file: file, within: folder.sortedFiles, artworkURL: artworkURL)
-                                presentNowPlaying()
                             }
                         } label: {
                             AudioFileRow(file: file)
@@ -109,10 +104,15 @@ private struct AudioFileRow: View {
                 .frame(width: 28)
 
             VStack(alignment: .leading, spacing: 4) {
-                Text(file.displayName)
+                Text(file.titleName)
                     .foregroundStyle(.primary)
+                Text(file.displayArtistName)
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
                 HStack(spacing: 8) {
-                    Text(file.isMix ? "Mix" : "Track")
+                    if file.isMix {
+                        Text("Mix")
+                    }
                     if let duration = file.duration {
                         Text(duration.formattedClock)
                     }

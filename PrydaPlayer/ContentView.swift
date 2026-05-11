@@ -6,6 +6,7 @@ struct ContentView: View {
     @State private var audioEngine = AudioEngine()
     @State private var isPresentingFolderPicker = false
     @State private var isPresentingNowPlaying = false
+    @State private var nowPlayingDetent: PresentationDetent = .large
 
     var body: some View {
         NavigationStack {
@@ -16,8 +17,7 @@ struct ContentView: View {
                     BrowseView(
                         folderAccess: folderAccess,
                         fileScanner: fileScanner,
-                        audioEngine: audioEngine,
-                        presentNowPlaying: { isPresentingNowPlaying = true }
+                        audioEngine: audioEngine
                     )
                 }
             }
@@ -36,6 +36,7 @@ struct ContentView: View {
             if audioEngine.currentFile != nil {
                 MiniPlayerView(audioEngine: audioEngine)
                     .onTapGesture {
+                        nowPlayingDetent = .large
                         isPresentingNowPlaying = true
                     }
                     .padding(.horizontal, 12)
@@ -47,7 +48,7 @@ struct ContentView: View {
         }
         .sheet(isPresented: $isPresentingNowPlaying) {
             NowPlayingView(audioEngine: audioEngine)
-                .presentationDetents([.medium, .large])
+                .presentationDetents([.large], selection: $nowPlayingDetent)
         }
         .task {
             await fileScanner.scanSelectedFolder(using: folderAccess)

@@ -11,6 +11,7 @@ struct AudioFile: Identifiable, Hashable, Sendable {
     let duration: TimeInterval?
 
     var id: String { url.absoluteString }
+    var displayArtistName: String { artistName ?? "Eric Prydz" }
 
     static func make(url: URL, parentFolder: String, duration: TimeInterval?, isMix: Bool) -> AudioFile {
         let filename = url.deletingPathExtension().lastPathComponent

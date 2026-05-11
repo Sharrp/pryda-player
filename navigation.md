@@ -18,6 +18,8 @@ Use this when you need to find something fast instead of pretending the folder t
   Product decisions, assumptions, and unresolved follow-ups.
 - `icon.png`
   Source image used for the app icon set.
+- `prototypes/`
+  Standalone HTML explorations for UI direction before committing to SwiftUI implementation.
 
 ## App source
 
@@ -82,6 +84,8 @@ Use this when you need to find something fast instead of pretending the folder t
   `AudioEngine.swift`, `PlaybackState.swift`.
 - Browse or player UI changes:
   `BrowseView.swift`, `MiniPlayerView.swift`, `NowPlayingView.swift`.
+- Player UI concepting:
+  `prototypes/player-ui-options.html`, then translate the chosen direction into `NowPlayingView.swift`.
 
 ## Project maintenance
 

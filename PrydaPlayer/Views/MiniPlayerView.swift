@@ -8,13 +8,14 @@ struct MiniPlayerView: View {
             CoverArtworkView(artworkURL: audioEngine.artworkURL, dimension: 52)
 
             VStack(alignment: .leading, spacing: 3) {
-                Text(audioEngine.currentFile?.displayName ?? "Nothing playing")
+                Text(audioEngine.currentFile?.titleName ?? "Nothing playing")
                     .font(.subheadline.weight(.semibold))
                     .lineLimit(1)
 
-                Text(audioEngine.currentFile?.isMix == true ? "Mix in progress" : "Track")
+                Text(audioEngine.currentFile?.displayArtistName ?? "Eric Prydz")
                     .font(.caption)
                     .foregroundStyle(.secondary)
+                    .lineLimit(1)
             }
 
             Spacer()
