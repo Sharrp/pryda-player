@@ -85,8 +85,10 @@ final class AudioEngine {
 
     func pause() {
         AppLogger.audio.info("Pausing playback")
+        refreshCurrentTimeFromPlayer()
         player.pause()
         isPlaying = false
+        persistLaunchPlaybackPosition()
         updateNowPlayingInfo()
     }
 
@@ -143,6 +145,7 @@ final class AudioEngine {
         let bounded = max(0, min(seconds, duration.isZero ? seconds : duration))
         player.seek(to: CMTime(seconds: bounded, preferredTimescale: 600))
         currentTime = bounded
+        persistLaunchPlaybackPosition()
         updateNowPlayingInfo()
     }
 
@@ -151,6 +154,8 @@ final class AudioEngine {
     }
 
     func savePlaybackSnapshot() {
+        refreshCurrentTimeFromPlayer()
+        persistLaunchPlaybackPosition()
         Task {
             await persistCurrentPlaybackPosition(force: true)
         }
@@ -330,6 +335,7 @@ final class AudioEngine {
                     ? self.player.currentItem?.duration.seconds ?? 0
                     : (self.currentFile?.duration ?? 0)
                 self.isPlaying = self.player.timeControlStatus == .playing
+                self.persistLaunchPlaybackPosition()
                 self.updateNowPlayingInfo()
                 await self.persistCurrentPlaybackPosition(force: false)
             }
@@ -448,6 +454,23 @@ final class AudioEngine {
         MPNowPlayingInfoCenter.default().nowPlayingInfo = nowPlayingInfo
     }
 
+    private func refreshCurrentTimeFromPlayer() {
+        let playerTime = player.currentTime().seconds
+        guard playerTime.isFinite, playerTime >= 0 else {
+            return
+        }
+
+        currentTime = playerTime
+    }
+
+    private func persistLaunchPlaybackPosition() {
+        guard currentFile != nil else {
+            return
+        }
+
+        playbackSession.saveCurrentPlaybackPosition(currentTime)
+    }
+
     private func restorePositionIfNeeded(for file: AudioFile) async {
         if let pendingLaunchRestorePosition {
             self.pendingLaunchRestorePosition = nil
@@ -495,8 +518,6 @@ final class AudioEngine {
         guard let currentFile else {
             return
         }
-
-        playbackSession.saveCurrentPlaybackPosition(currentTime)
 
         guard currentFile.isMix else {
             return
