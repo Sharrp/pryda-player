@@ -379,8 +379,7 @@ private struct AnimatedSphereView: View {
     let isPlaying: Bool
     let isDimmed: Bool
     private let points = SpherePoint.make(count: 2_200)
-    @State private var accumulatedSpinTime: TimeInterval = 0
-    @State private var spinStartReferenceTime: TimeInterval?
+    @State private var spinMotion = PrydaRotationalMotionState()
 
     private var sphereScale: CGFloat {
         isPlaying ? 1 : 0.8
@@ -399,39 +398,33 @@ private struct AnimatedSphereView: View {
             }
             TimelineView(.animation(minimumInterval: 1.0 / 30.0)) { context in
                 Canvas { canvasContext, size in
-                    let time = animationTime(for: context.date.timeIntervalSinceReferenceDate)
+                    let time = spinMotion.accumulatedTime
                     let scale = min(size.width, size.height) * 0.44
                     let center = CGPoint(x: size.width / 2, y: size.height * 0.445)
                     let dim = isDimmed ? 0.4 : 1
 
                     drawDots(in: canvasContext, time: time, center: center, scale: scale, dim: dim)
                 }
+                .onAppear {
+                    advanceSpin(to: context.date.timeIntervalSinceReferenceDate)
+                }
+                .onChange(of: context.date) { _, newDate in
+                    advanceSpin(to: newDate.timeIntervalSinceReferenceDate)
+                }
             }
             .scaleEffect(sphereScale)
             .animation(PrydaMotion.playerState, value: sphereScale)
         }
         .onAppear {
-            if isPlaying {
-                spinStartReferenceTime = Date.timeIntervalSinceReferenceDate
-            }
+            spinMotion.initialize(isPlaying: isPlaying, now: Date.timeIntervalSinceReferenceDate)
         }
         .onChange(of: isPlaying) { _, playing in
-            let now = Date.timeIntervalSinceReferenceDate
-            if playing {
-                spinStartReferenceTime = now
-            } else if let spinStartReferenceTime {
-                accumulatedSpinTime += now - spinStartReferenceTime
-                self.spinStartReferenceTime = nil
-            }
+            spinMotion.setPlaying(playing, now: Date.timeIntervalSinceReferenceDate)
         }
     }
 
-    private func animationTime(for currentReferenceTime: TimeInterval) -> TimeInterval {
-        guard let spinStartReferenceTime else {
-            return accumulatedSpinTime
-        }
-
-        return accumulatedSpinTime + (currentReferenceTime - spinStartReferenceTime)
+    private func advanceSpin(to currentReferenceTime: TimeInterval) {
+        spinMotion.advance(to: currentReferenceTime)
     }
 
     private func drawHalo(in context: GraphicsContext, size: CGSize, center: CGPoint, scale: CGFloat, dim: Double) {

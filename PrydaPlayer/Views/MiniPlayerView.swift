@@ -85,8 +85,7 @@ struct MiniPlayerView: View {
 
 private struct MiniSphereBadge: View {
     let isPlaying: Bool
-    @State private var accumulatedMotionTime: TimeInterval = 0
-    @State private var motionStartReferenceTime: TimeInterval?
+    @State private var rotationalMotion = PrydaRotationalMotionState()
 
     private var badgeScale: CGFloat {
         isPlaying ? 1 : 0.8
@@ -97,7 +96,7 @@ private struct MiniSphereBadge: View {
             TimelineView(.animation(minimumInterval: 1.0 / 20.0)) { context in
                 Canvas { canvasContext, size in
                     let center = CGPoint(x: size.width / 2, y: size.height / 2)
-                    let time = animationTime(for: context.date.timeIntervalSinceReferenceDate)
+                    let time = rotationalMotion.accumulatedTime
                     let pulse = isPlaying ? (sin(time * 2.6) + 1) * 0.5 : 0
 
                     canvasContext.fill(
@@ -114,12 +113,18 @@ private struct MiniSphereBadge: View {
                         )
                     )
                 }
+                .onAppear {
+                    advanceMotion(to: context.date.timeIntervalSinceReferenceDate)
+                }
+                .onChange(of: context.date) { _, newDate in
+                    advanceMotion(to: newDate.timeIntervalSinceReferenceDate)
+                }
             }
             TimelineView(.animation(minimumInterval: 1.0 / 20.0)) { context in
                 Canvas { canvasContext, size in
                     let center = CGPoint(x: size.width / 2, y: size.height / 2)
                     let radius = min(size.width, size.height) * 0.36
-                    let time = animationTime(for: context.date.timeIntervalSinceReferenceDate)
+                    let time = rotationalMotion.accumulatedTime
 
                     for index in 0..<34 {
                         let angle = Double(index) * 2.399 + time * 0.45
@@ -145,26 +150,14 @@ private struct MiniSphereBadge: View {
                 .strokeBorder(PrydaTheme.inkFaint)
         }
         .onAppear {
-            if isPlaying {
-                motionStartReferenceTime = Date.timeIntervalSinceReferenceDate
-            }
+            rotationalMotion.initialize(isPlaying: isPlaying, now: Date.timeIntervalSinceReferenceDate)
         }
         .onChange(of: isPlaying) { _, playing in
-            let now = Date.timeIntervalSinceReferenceDate
-            if playing {
-                motionStartReferenceTime = now
-            } else if let motionStartReferenceTime {
-                accumulatedMotionTime += now - motionStartReferenceTime
-                self.motionStartReferenceTime = nil
-            }
+            rotationalMotion.setPlaying(playing, now: Date.timeIntervalSinceReferenceDate)
         }
     }
 
-    private func animationTime(for currentReferenceTime: TimeInterval) -> TimeInterval {
-        guard let motionStartReferenceTime else {
-            return accumulatedMotionTime
-        }
-
-        return accumulatedMotionTime + (currentReferenceTime - motionStartReferenceTime)
+    private func advanceMotion(to currentReferenceTime: TimeInterval) {
+        rotationalMotion.advance(to: currentReferenceTime)
     }
 }
