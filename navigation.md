@@ -62,6 +62,8 @@ Use this when you need to find something fast instead of pretending the folder t
   Bottom mini player.
 - `PrydaPlayer/Views/Formatting.swift`
   Small shared formatting helpers.
+- `PrydaPlayer/Views/PrydaTheme.swift`
+  Shared dark holosphere palette used by the player, mini-player, browse, and empty states.
 
 ## Assets
 
@@ -83,9 +85,9 @@ Use this when you need to find something fast instead of pretending the folder t
 - Playback / lock screen / resume bugs:
   `AudioEngine.swift`, `PlaybackState.swift`.
 - Browse or player UI changes:
-  `BrowseView.swift`, `MiniPlayerView.swift`, `NowPlayingView.swift`.
+  `BrowseView.swift`, `MiniPlayerView.swift`, `NowPlayingView.swift`, `PrydaTheme.swift`.
 - Player UI concepting:
-  `prototypes/player-ui-options.html`, then translate the chosen direction into `NowPlayingView.swift`.
+  `prototypes/v1/Pryda Player.html`, then translate the chosen direction into `NowPlayingView.swift`.
 
 ## Project maintenance
 

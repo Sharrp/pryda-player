@@ -1,102 +1,73 @@
 import SwiftUI
 
 struct NowPlayingView: View {
+    @Environment(\.dismiss) private var dismiss
+
     let audioEngine: AudioEngine
     @State private var scrubPosition: Double = 0
     @State private var isScrubbing = false
 
+    private var currentPosition: Double {
+        isScrubbing ? scrubPosition : audioEngine.currentTime
+    }
+
+    private var currentPalette: PrydaPalette {
+        PrydaTheme.palette(for: histogramSeed)
+    }
+
     var body: some View {
-        ScrollView {
-            VStack(spacing: 24) {
-                CoverArtworkView(artworkURL: audioEngine.artworkURL, dimension: 280)
-                    .padding(.top, 12)
+        ZStack {
+            PrydaTheme.background
+                .ignoresSafeArea()
 
-                VStack(spacing: 10) {
-                    Text(audioEngine.currentFile?.titleName ?? "Nothing playing")
-                        .font(.title2.weight(.bold))
-                        .multilineTextAlignment(.center)
+            AnimatedSphereView(palette: currentPalette, isDimmed: isScrubbing)
+                .opacity(isScrubbing ? 0.4 : 1)
+                .ignoresSafeArea()
 
-                    Text(audioEngine.currentFile?.displayArtistName ?? "Choose a folder to start.")
-                        .font(.headline)
-                        .foregroundStyle(.secondary)
+            PlayerVignette()
+                .opacity(isScrubbing ? 0.7 : 1)
+                .ignoresSafeArea()
 
-                    Text(audioEngine.currentFile?.parentFolder ?? "Choose a folder to start.")
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                        .multilineTextAlignment(.center)
-                }
+            VStack(spacing: 0) {
+                topBar
+                    .opacity(isScrubbing ? 0.32 : 1)
+                    .padding(.top, 8)
+
+                titleBlock
+                    .opacity(isScrubbing ? 0.32 : 1)
+                    .padding(.top, 36)
+
+                Spacer(minLength: 220)
 
                 VStack(spacing: 8) {
-                    Slider(
-                        value: Binding(
-                            get: { isScrubbing ? scrubPosition : audioEngine.currentTime },
-                            set: { scrubPosition = $0 }
-                        ),
-                        in: 0...max(audioEngine.duration, 1),
-                        onEditingChanged: handleScrubChange(_:)
+                    HistogramSeekBand(
+                        currentTime: currentPosition,
+                        duration: max(audioEngine.duration, 1),
+                        isScrubbing: isScrubbing,
+                        seed: histogramSeed,
+                        palette: currentPalette,
+                        onScrubChanged: { value in
+                            scrubPosition = value
+                            isScrubbing = true
+                        },
+                        onScrubEnded: { value in
+                            scrubPosition = value
+                            audioEngine.seek(to: value)
+                            withAnimation(.easeOut(duration: 0.32)) {
+                                isScrubbing = false
+                            }
+                        }
                     )
 
-                    HStack {
-                        Text((isScrubbing ? scrubPosition : audioEngine.currentTime).formattedClock)
-                        Spacer()
-                        Text(audioEngine.duration.formattedClock)
-                    }
-                    .font(.caption.monospacedDigit())
-                    .foregroundStyle(.secondary)
+                    controlRow
+                        .opacity(isScrubbing ? 0.42 : 1)
                 }
-
-                HStack(spacing: 28) {
-                    Button {
-                        audioEngine.goToPrevious()
-                    } label: {
-                        PlayerControlLabel(symbolName: "backward.end.fill", title: "Prev")
-                    }
-                    .disabled(!audioEngine.canGoPrevious)
-
-                    if audioEngine.currentFile?.isMix == true {
-                        Button {
-                            audioEngine.skip(seconds: -15)
-                        } label: {
-                            PlayerControlLabel(symbolName: "gobackward.15", title: "-15")
-                        }
-                    }
-
-                    Button {
-                        audioEngine.togglePlayback()
-                    } label: {
-                        Image(systemName: audioEngine.isPlaying ? "pause.circle.fill" : "play.circle.fill")
-                            .font(.system(size: 72))
-                    }
-                    .buttonStyle(.plain)
-
-                    if audioEngine.currentFile?.isMix == true {
-                        Button {
-                            audioEngine.skip(seconds: 15)
-                        } label: {
-                            PlayerControlLabel(symbolName: "goforward.15", title: "+15")
-                        }
-                    }
-
-                    Button {
-                        audioEngine.goToNext()
-                    } label: {
-                        PlayerControlLabel(symbolName: "forward.end.fill", title: "Next")
-                    }
-                    .disabled(!audioEngine.canGoNext)
-                }
-                .padding(.top, 6)
-
-                Toggle(isOn: Binding(
-                    get: { audioEngine.shuffleEnabled },
-                    set: { audioEngine.setShuffleEnabled($0) }
-                )) {
-                    Label("Shuffle", systemImage: "shuffle")
-                        .font(.headline)
-                }
-                .toggleStyle(.switch)
+                .padding(.bottom, 18)
             }
-            .padding(24)
+            .padding(.horizontal, 22)
+            .foregroundStyle(PrydaTheme.ink)
         }
+        .preferredColorScheme(.dark)
         .onAppear {
             scrubPosition = audioEngine.currentTime
         }
@@ -107,60 +78,417 @@ struct NowPlayingView: View {
         }
     }
 
-    private func handleScrubChange(_ editing: Bool) {
-        isScrubbing = editing
-        if !editing {
-            audioEngine.seek(to: scrubPosition)
+    private var topBar: some View {
+        HStack {
+            Button {
+                dismiss()
+            } label: {
+                Image(systemName: "chevron.down")
+                    .font(.system(size: 19, weight: .light))
+                    .frame(width: 36, height: 36)
+            }
+            .buttonStyle(.plain)
+            .foregroundStyle(PrydaTheme.inkDim)
+
+            Spacer()
+
+            Text(breadcrumb)
+                .font(.system(size: 10, weight: .medium, design: .monospaced))
+                .tracking(2.2)
+                .foregroundStyle(PrydaTheme.inkDim)
+                .lineLimit(1)
+                .minimumScaleFactor(0.75)
+
+            Spacer()
+
+            Button {
+                audioEngine.setShuffleEnabled(!audioEngine.shuffleEnabled)
+            } label: {
+                Image(systemName: audioEngine.shuffleEnabled ? "shuffle.circle.fill" : "text.line.last.and.arrowtriangle.forward")
+                    .font(.system(size: 18, weight: .light))
+                    .frame(width: 36, height: 36)
+            }
+            .buttonStyle(.plain)
+            .foregroundStyle(audioEngine.shuffleEnabled ? currentPalette.accent : PrydaTheme.inkDim)
         }
     }
-}
 
-private struct PlayerControlLabel: View {
-    let symbolName: String
-    let title: String
+    private var titleBlock: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(metaLine)
+                .font(.system(size: 10, weight: .medium, design: .monospaced))
+                .tracking(1.8)
+                .textCase(.uppercase)
+                .foregroundStyle(PrydaTheme.inkDim)
+                .lineLimit(1)
+                .minimumScaleFactor(0.75)
 
-    var body: some View {
-        VStack(spacing: 4) {
-            Image(systemName: symbolName)
-                .font(.title)
-            Text(title)
-                .font(.caption2.weight(.semibold))
+            Text(audioEngine.currentFile?.titleName ?? "Nothing playing")
+                .font(.custom("Avenir Next", size: 30).weight(.medium))
+                .lineSpacing(0)
+                .foregroundStyle(PrydaTheme.ink)
+                .multilineTextAlignment(.leading)
+                .lineLimit(3)
+                .minimumScaleFactor(0.72)
         }
-        .frame(width: 56)
-        .foregroundStyle(.primary)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
-}
 
-struct CoverArtworkView: View {
-    let artworkURL: URL?
-    let dimension: CGFloat
+    private var controlRow: some View {
+        HStack {
+            PlayerIconButton(systemName: "gobackward.30", size: 26, palette: currentPalette) {
+                audioEngine.skip(seconds: -30)
+            }
 
-    var body: some View {
-        Group {
-            if let artworkURL,
-               let image = UIImage(contentsOfFile: artworkURL.path) {
-                Image(uiImage: image)
-                    .resizable()
-                    .scaledToFill()
-            } else {
-                ZStack {
-                    LinearGradient(
-                        colors: [.orange, .pink, .blue],
-                        startPoint: .topLeading,
-                        endPoint: .bottomTrailing
-                    )
-                    Image(systemName: "music.note.list")
-                        .font(.system(size: dimension * 0.28, weight: .medium))
-                        .foregroundStyle(.white.opacity(0.9))
-                }
+            PlayerIconButton(systemName: "backward.end", size: 26, isEnabled: audioEngine.canGoPrevious, palette: currentPalette) {
+                audioEngine.goToPrevious()
+            }
+
+            PlayerIconButton(systemName: audioEngine.isPlaying ? "pause.fill" : "play.fill", size: 32, isPrimary: true, palette: currentPalette) {
+                audioEngine.togglePlayback()
+            }
+
+            PlayerIconButton(systemName: "forward.end", size: 26, isEnabled: audioEngine.canGoNext, palette: currentPalette) {
+                audioEngine.goToNext()
+            }
+
+            PlayerIconButton(systemName: "ellipsis", size: 26, palette: currentPalette) {
+                audioEngine.setShuffleEnabled(!audioEngine.shuffleEnabled)
             }
         }
-        .frame(width: dimension, height: dimension)
-        .clipShape(RoundedRectangle(cornerRadius: dimension * 0.1, style: .continuous))
-        .overlay {
-            RoundedRectangle(cornerRadius: dimension * 0.1, style: .continuous)
-                .strokeBorder(.white.opacity(0.18))
+        .frame(height: 72)
+        .animation(.easeOut(duration: 0.2), value: audioEngine.isPlaying)
+    }
+
+    private var breadcrumb: String {
+        guard let file = audioEngine.currentFile else {
+            return "PRYDA PLAYER"
         }
-        .shadow(color: .black.opacity(0.16), radius: 18, y: 10)
+
+        guard let folder = displayFolderName(for: file) else {
+            return file.isMix ? "MIXES" : "TRACKS"
+        }
+
+        return "\(file.isMix ? "MIXES" : "TRACKS") · \(folder.uppercased())"
+    }
+
+    private var metaLine: String {
+        guard let file = audioEngine.currentFile else {
+            return "ERIC PRYDZ"
+        }
+
+        guard let folder = displayFolderName(for: file) else {
+            return "ERIC PRYDZ"
+        }
+
+        return "ERIC PRYDZ · \(folder)"
+    }
+
+    private var histogramSeed: Int {
+        audioEngine.currentFile?.filename.unicodeScalars.reduce(17) { partial, scalar in
+            partial &+ Int(scalar.value)
+        } ?? 17
+    }
+
+    private func displayFolderName(for file: AudioFile) -> String? {
+        let folder = file.parentFolder.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !folder.isEmpty, folder != "/" else {
+            return nil
+        }
+
+        return folder
+    }
+}
+
+private struct PlayerIconButton: View {
+    let systemName: String
+    let size: CGFloat
+    var isPrimary = false
+    var isEnabled = true
+    let palette: PrydaPalette
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: systemName)
+                .font(.system(size: size, weight: .light))
+                .symbolRenderingMode(.hierarchical)
+                .frame(maxWidth: .infinity, minHeight: 56)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(isPrimary ? palette.accent.opacity(0.95) : palette.accent.opacity(0.58))
+        .opacity(isEnabled ? 1 : 0.28)
+        .disabled(!isEnabled)
+    }
+}
+
+private struct HistogramSeekBand: View {
+    let currentTime: Double
+    let duration: Double
+    let isScrubbing: Bool
+    let seed: Int
+    let palette: PrydaPalette
+    let onScrubChanged: (Double) -> Void
+    let onScrubEnded: (Double) -> Void
+
+    private var progress: Double {
+        min(max(currentTime / max(duration, 1), 0), 1)
+    }
+
+    var body: some View {
+        VStack(spacing: 15) {
+            GeometryReader { proxy in
+                let width = max(proxy.size.width, 1)
+                let playheadX = min(max(progress * width, 0), width)
+
+                ZStack(alignment: .bottomLeading) {
+                    HistogramBars(progress: progress, seed: seed, isScrubbing: isScrubbing, palette: palette)
+                        .opacity(isScrubbing ? 1 : 0.55)
+                        .frame(height: isScrubbing ? 78 : 58)
+                        .scaleEffect(x: isScrubbing ? 3 : 1, y: 1, anchor: .leading)
+                        .offset(x: isScrubbing ? playheadX * -2 : 0)
+                        .animation(.easeOut(duration: 0.28), value: isScrubbing)
+
+                    Rectangle()
+                        .fill(isScrubbing ? palette.accent : PrydaTheme.inkDim)
+                        .frame(width: isScrubbing ? 1.5 : 1, height: isScrubbing ? 106 : 60)
+                        .shadow(color: palette.accent.opacity(isScrubbing ? 0.75 : 0), radius: 14)
+                        .offset(x: playheadX)
+                        .animation(isScrubbing ? nil : .easeOut(duration: 0.28), value: playheadX)
+
+                    if isScrubbing {
+                        Text(currentTime.formattedClock)
+                            .font(.system(size: 22, weight: .semibold, design: .monospaced))
+                            .foregroundStyle(palette.accentSecondary)
+                            .offset(x: labelOffset(playheadX: playheadX, width: width), y: -88)
+                    }
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
+                .contentShape(Rectangle())
+                .gesture(
+                    DragGesture(minimumDistance: 0)
+                        .onChanged { value in
+                            onScrubChanged(time(for: value.location.x, width: width))
+                        }
+                        .onEnded { value in
+                            onScrubEnded(time(for: value.location.x, width: width))
+                        }
+                )
+            }
+            .frame(height: isScrubbing ? 130 : 86)
+            .padding(.top, isScrubbing ? 22 : 0)
+            .animation(.easeOut(duration: 0.22), value: isScrubbing)
+
+            HStack {
+                Text(currentTime.formattedClock)
+                Spacer()
+                Text("-\((duration - currentTime).formattedClock)")
+            }
+            .font(.system(size: 10.5, weight: .regular, design: .monospaced))
+            .tracking(0.8)
+            .foregroundStyle(PrydaTheme.inkDim)
+            .opacity(isScrubbing ? 0 : 1)
+            .animation(.easeOut(duration: 0.2), value: isScrubbing)
+        }
+    }
+
+    private func time(for xPosition: CGFloat, width: CGFloat) -> Double {
+        let boundedX = min(max(xPosition, 0), width)
+        return Double(boundedX / width) * duration
+    }
+
+    private func labelOffset(playheadX: CGFloat, width: CGFloat) -> CGFloat {
+        let labelWidth: CGFloat = 88
+        if playheadX < labelWidth / 2 {
+            return 0
+        }
+        if playheadX > width - labelWidth / 2 {
+            return width - labelWidth
+        }
+        return playheadX - labelWidth / 2
+    }
+}
+
+private struct HistogramBars: View {
+    let progress: Double
+    let seed: Int
+    let isScrubbing: Bool
+    let palette: PrydaPalette
+
+    private var barCount: Int { isScrubbing ? 220 : 110 }
+
+    var body: some View {
+        HStack(alignment: .bottom, spacing: 1) {
+            ForEach(0..<barCount, id: \.self) { index in
+                let value = histogramValue(index: index, count: barCount, seed: seed)
+                let isPast = Double(index) / Double(max(barCount - 1, 1)) < progress
+
+                Rectangle()
+                    .fill(isPast ? palette.accent : PrydaTheme.ink.opacity(0.32))
+                    .frame(maxWidth: .infinity)
+                    .frame(height: max(6, value * 78))
+                    .shadow(color: isPast && isScrubbing && index > Int(progress * Double(barCount)) - 4 ? palette.accent.opacity(0.7) : .clear, radius: 6)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+        .drawingGroup()
+    }
+
+    private func histogramValue(index: Int, count: Int, seed: Int) -> CGFloat {
+        let x = Double(index) / Double(max(count, 1))
+        let envelope: Double
+        if x < 0.04 {
+            envelope = 0.16 + x * 5
+        } else if x < 0.18 {
+            envelope = 0.42 + sin((x - 0.04) * 11) * 0.10
+        } else if x < 0.42 {
+            envelope = 0.55 + sin((x - 0.18) * 13) * 0.13
+        } else if x < 0.52 {
+            envelope = 0.40 - (x - 0.42) * 1.6
+        } else if x < 0.86 {
+            envelope = 0.80 + sin((x - 0.52) * 9) * 0.13
+        } else {
+            envelope = max(0.10, 0.80 - (x - 0.86) * 4.8)
+        }
+
+        let noise = seededNoise(index: index, seed: seed)
+        return CGFloat(max(0.06, min(1, envelope * (0.78 + noise * 0.42))))
+    }
+
+    private func seededNoise(index: Int, seed: Int) -> Double {
+        let value = sin(Double(index &* 12_989 &+ seed &* 78_233)) * 43_758.5453
+        return value - floor(value)
+    }
+}
+
+private struct AnimatedSphereView: View {
+    let palette: PrydaPalette
+    let isDimmed: Bool
+    private let points = SpherePoint.make(count: 2_200)
+
+    var body: some View {
+        TimelineView(.animation(minimumInterval: 1.0 / 30.0)) { context in
+            Canvas { canvasContext, size in
+                let time = context.date.timeIntervalSinceReferenceDate
+                let scale = min(size.width, size.height) * 0.44
+                let center = CGPoint(x: size.width / 2, y: size.height * 0.445)
+                let dim = isDimmed ? 0.4 : 1
+
+                drawHalo(in: canvasContext, size: size, center: center, scale: scale, dim: dim)
+                drawDots(in: canvasContext, time: time, center: center, scale: scale, dim: dim)
+            }
+        }
+    }
+
+    private func drawHalo(in context: GraphicsContext, size: CGSize, center: CGPoint, scale: CGFloat, dim: Double) {
+        let gradient = Gradient(stops: [
+            .init(color: palette.halo.opacity(0.42 * dim), location: 0),
+            .init(color: palette.halo.opacity(0.12 * dim), location: 0.45),
+            .init(color: palette.halo.opacity(0), location: 1)
+        ])
+        context.fill(
+            Path(CGRect(origin: .zero, size: size)),
+            with: .radialGradient(
+                gradient,
+                center: center,
+                startRadius: scale * 0.15,
+                endRadius: scale * 2
+            )
+        )
+    }
+
+    private func drawDots(in context: GraphicsContext, time: TimeInterval, center: CGPoint, scale: CGFloat, dim: Double) {
+        let yaw = time * 0.32
+        let pitch = -0.16
+        let cy = cos(yaw)
+        let sy = sin(yaw)
+        let cp = cos(pitch)
+        let sp = sin(pitch)
+        let phase = time * 1.2
+
+        for point in points {
+            let x1 = point.x * cy + point.z * sy
+            let z1 = -point.x * sy + point.z * cy
+            let y2 = point.y * cp - z1 * sp
+            let z2 = point.y * sp + z1 * cp
+            let depth = (z2 + 1.2) / 2.2
+            let isFront = z2 > -0.05
+            let twinkle = 0.85 + 0.15 * sin(phase + point.phase)
+            let alphaBase = isFront ? 0.20 + depth * 0.55 : 0.05 + depth * 0.08
+            let alpha = max(0, min(1, alphaBase * twinkle * dim * 0.85))
+            let mix = (point.y + 1) * 0.5
+            let color = Color(
+                red: palette.dotLow.red * (1 - mix) + palette.dotHigh.red * mix,
+                green: palette.dotLow.green * (1 - mix) + palette.dotHigh.green * mix,
+                blue: palette.dotLow.blue * (1 - mix) + palette.dotHigh.blue * mix
+            )
+            let dotSize = CGFloat(1.4 + depth * 1.8)
+            let rect = CGRect(
+                x: center.x + x1 * Double(scale) - Double(dotSize / 2),
+                y: center.y + y2 * Double(scale) - Double(dotSize / 2),
+                width: dotSize,
+                height: dotSize
+            )
+
+            context.fill(Path(rect), with: .color(color.opacity(alpha)))
+        }
+    }
+}
+
+private struct SpherePoint: Sendable {
+    let x: Double
+    let y: Double
+    let z: Double
+    let phase: Double
+
+    static func make(count: Int) -> [SpherePoint] {
+        let phi = Double.pi * (sqrt(5) - 1)
+        return (0..<count).map { index in
+            let y = 1 - (Double(index) / Double(count - 1)) * 2
+            let radius = sqrt(1 - y * y)
+            let theta = phi * Double(index)
+            return SpherePoint(
+                x: cos(theta) * radius,
+                y: y,
+                z: sin(theta) * radius,
+                phase: seededPhase(index: index)
+            )
+        }
+    }
+
+    private static func seededPhase(index: Int) -> Double {
+        let value = sin(Double(index * 12_989 + 91_337)) * 43_758.5453
+        return (value - floor(value)) * Double.pi * 2
+    }
+}
+
+private struct PlayerVignette: View {
+    var body: some View {
+        ZStack {
+            RadialGradient(
+                colors: [
+                    .black.opacity(0),
+                    .black.opacity(0),
+                    .black.opacity(0.45),
+                    .black.opacity(0.85)
+                ],
+                center: .center,
+                startRadius: 120,
+                endRadius: 430
+            )
+
+            LinearGradient(
+                colors: [
+                    .black.opacity(0.35),
+                    .black.opacity(0),
+                    .black.opacity(0),
+                    .black.opacity(0.7)
+                ],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+        }
+        .allowsHitTesting(false)
     }
 }

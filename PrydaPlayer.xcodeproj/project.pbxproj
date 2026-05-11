@@ -16,6 +16,7 @@
 		8605115D6ACB0F52DFA7F5BD /* PlaybackState.swift in Sources */ = {isa = PBXBuildFile; fileRef = 986CF5AED67148FADD46F5E7 /* PlaybackState.swift */; };
 		884C61245FD0C79374E349D2 /* AppLogger.swift in Sources */ = {isa = PBXBuildFile; fileRef = 888D6885CB044FF37EC692E9 /* AppLogger.swift */; };
 		90D3452B03364DB0F14ED792 /* BrowseView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC6FF098D89EF6ED684211FE /* BrowseView.swift */; };
+		97C665FB104A310F14706FDC /* PrydaTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9CD0DD34D02F8BA2E71835EC /* PrydaTheme.swift */; };
 		9E1CBA7774F9E31160285BFE /* MiniPlayerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7C6B7508FB74889C80F6F959 /* MiniPlayerView.swift */; };
 		BC7D372FEA03E2C73AC41D52 /* PrydaPlayerApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0DCF04097C2E53D9D7DB0B11 /* PrydaPlayerApp.swift */; };
 		D17FC074D7786504A7B18377 /* AudioFile.swift in Sources */ = {isa = PBXBuildFile; fileRef = 054716B0241107823C708FE3 /* AudioFile.swift */; };
@@ -28,7 +29,7 @@
 		0DCF04097C2E53D9D7DB0B11 /* PrydaPlayerApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PrydaPlayerApp.swift; sourceTree = "<group>"; };
 		155C3DDD0A1629138EE17350 /* Formatting.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Formatting.swift; sourceTree = "<group>"; };
 		190182496F3EC1AB7D83573D /* PrydaPlayer.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = PrydaPlayer.entitlements; sourceTree = "<group>"; };
-		244BF88AF90FEF5F35D9713E /* PrydaPlayer.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = PrydaPlayer.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		244BF88AF90FEF5F35D9713E /* PrydaPlayer.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = PrydaPlayer.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		261D63ECE5F6C01E473DE5D3 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		3B073D587066736366A2353E /* FolderAccess.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FolderAccess.swift; sourceTree = "<group>"; };
 		3F672A815F394812FB5E845B /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
@@ -37,6 +38,7 @@
 		8BBBBCD6D9269D2EC796B3A8 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		9160A439F9ACB962E52F95CC /* Folder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Folder.swift; sourceTree = "<group>"; };
 		986CF5AED67148FADD46F5E7 /* PlaybackState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlaybackState.swift; sourceTree = "<group>"; };
+		9CD0DD34D02F8BA2E71835EC /* PrydaTheme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PrydaTheme.swift; sourceTree = "<group>"; };
 		BC6FF098D89EF6ED684211FE /* BrowseView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BrowseView.swift; sourceTree = "<group>"; };
 		BE804D5276DF766E9E5FF369 /* FileScanner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FileScanner.swift; sourceTree = "<group>"; };
 		CA71834BDA44B73E731963E0 /* AudioEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioEngine.swift; sourceTree = "<group>"; };
@@ -63,6 +65,7 @@
 				155C3DDD0A1629138EE17350 /* Formatting.swift */,
 				7C6B7508FB74889C80F6F959 /* MiniPlayerView.swift */,
 				FF5729DFEAFF92BF6D14DC01 /* NowPlayingView.swift */,
+				9CD0DD34D02F8BA2E71835EC /* PrydaTheme.swift */,
 			);
 			path = Views;
 			sourceTree = "<group>";
@@ -144,6 +147,11 @@
 			attributes = {
 				BuildIndependentTargetsInParallel = YES;
 				LastUpgradeCheck = 1430;
+				TargetAttributes = {
+					6FAE467936A5CCD67C73FD58 = {
+						DevelopmentTeam = YLHBNR4ACZ;
+					};
+				};
 			};
 			buildConfigurationList = CDCC7BEE767EBBBCF0663247 /* Build configuration list for PBXProject "PrydaPlayer" */;
 			developmentRegion = en;
@@ -193,6 +201,7 @@
 				537F2D36E39F48A5DA2FFFE1 /* NowPlayingView.swift in Sources */,
 				8605115D6ACB0F52DFA7F5BD /* PlaybackState.swift in Sources */,
 				BC7D372FEA03E2C73AC41D52 /* PrydaPlayerApp.swift in Sources */,
+				97C665FB104A310F14706FDC /* PrydaTheme.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

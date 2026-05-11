@@ -22,6 +22,8 @@ struct ContentView: View {
                 }
             }
             .navigationTitle("Pryda Player")
+            .background(PrydaTheme.background)
+            .foregroundStyle(PrydaTheme.ink)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     if folderAccess.selectedFolderURL != nil {
@@ -50,6 +52,8 @@ struct ContentView: View {
             NowPlayingView(audioEngine: audioEngine)
                 .presentationDetents([.large], selection: $nowPlayingDetent)
         }
+        .tint(PrydaTheme.accent)
+        .preferredColorScheme(.dark)
         .task {
             await fileScanner.scanSelectedFolder(using: folderAccess)
         }
@@ -75,14 +79,15 @@ struct ContentView: View {
         VStack(spacing: 20) {
             Image(systemName: "music.note.house")
                 .font(.system(size: 54))
-                .foregroundStyle(.tint)
+                .foregroundStyle(PrydaTheme.accent)
 
             Text("Choose your iCloud music folder")
                 .font(.title2.weight(.semibold))
+                .foregroundStyle(PrydaTheme.ink)
 
             Text("The app reads nested folders, picks up `.m4a` and `.mp3`, and remembers the folder with a security-scoped bookmark.")
                 .multilineTextAlignment(.center)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(PrydaTheme.inkDim)
                 .padding(.horizontal, 28)
 
             if let errorMessage = folderAccess.lastErrorMessage {
@@ -100,6 +105,7 @@ struct ContentView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .padding()
+        .background(PrydaTheme.background)
     }
 }
 

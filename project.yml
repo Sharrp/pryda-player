@@ -35,6 +35,7 @@ targets:
       base:
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         CODE_SIGN_ENTITLEMENTS: PrydaPlayer/PrydaPlayer.entitlements
+        DEVELOPMENT_TEAM: YLHBNR4ACZ
         GENERATE_INFOPLIST_FILE: false
         INFOPLIST_FILE: PrydaPlayer/Info.plist
         INFOPLIST_KEY_CFBundleDisplayName: Pryda Player
