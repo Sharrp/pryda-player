@@ -7,6 +7,9 @@ struct ContentView: View {
     @State private var isPresentingFolderPicker = false
     @State private var isPresentingNowPlaying = false
     @State private var nowPlayingDetent: PresentationDetent = .large
+    @State private var didRestoreLaunchSession = false
+
+    private let playbackSession = PlaybackSessionStore()
 
     var body: some View {
         NavigationStack {
@@ -55,12 +58,16 @@ struct ContentView: View {
         .tint(PrydaTheme.accent)
         .preferredColorScheme(.dark)
         .task {
-            await fileScanner.scanSelectedFolder(using: folderAccess)
+            await scanLibraryAndRestoreSession()
         }
         .onChange(of: folderAccess.selectedFolderURL) { _, _ in
             Task {
-                await fileScanner.scanSelectedFolder(using: folderAccess)
+                didRestoreLaunchSession = false
+                await scanLibraryAndRestoreSession()
             }
+        }
+        .onChange(of: isPresentingNowPlaying) { _, isPresented in
+            playbackSession.saveNowPlayingPresented(isPresented)
         }
         .alert("Folder access expired", isPresented: Binding(
             get: { folderAccess.bookmarkInvalidated },
@@ -106,6 +113,40 @@ struct ContentView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .padding()
         .background(PrydaTheme.background)
+    }
+
+    private func scanLibraryAndRestoreSession() async {
+        await fileScanner.scanSelectedFolder(using: folderAccess)
+        await restoreLaunchSessionIfNeeded()
+    }
+
+    private func restoreLaunchSessionIfNeeded() async {
+        guard !didRestoreLaunchSession, let rootFolder = fileScanner.rootFolder else {
+            return
+        }
+
+        didRestoreLaunchSession = true
+
+        let snapshot = playbackSession.snapshot
+        audioEngine.setShuffleEnabled(snapshot.shuffleEnabled)
+
+        guard
+            let currentFileID = snapshot.currentFileID,
+            let context = rootFolder.playbackContext(forFileID: currentFileID)
+        else {
+            return
+        }
+
+        await audioEngine.restore(
+            file: context.file,
+            within: context.folderFiles,
+            artworkURL: fileScanner.cachedCoverArtURL
+        )
+
+        if snapshot.isNowPlayingPresented {
+            nowPlayingDetent = .large
+            isPresentingNowPlaying = true
+        }
     }
 }
 

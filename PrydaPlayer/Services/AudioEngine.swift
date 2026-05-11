@@ -16,6 +16,7 @@ final class AudioEngine {
     var shuffleEnabled = false
 
     private let player = AVQueuePlayer()
+    private let playbackSession = PlaybackSessionStore()
     private let playbackState = PlaybackStateStore()
     private var sequenceSourceFiles: [AudioFile] = []
     private var playbackSequence: [AudioFile] = []
@@ -37,6 +38,7 @@ final class AudioEngine {
 
     init() {
         AppLogger.audio.info("Initializing audio engine")
+        shuffleEnabled = playbackSession.snapshot.shuffleEnabled
         configureAudioSession()
         configureRemoteCommands()
         observePlayer()
@@ -58,7 +60,24 @@ final class AudioEngine {
         sequenceSourceFiles = folderFiles
         playbackSequence = sequence
         currentSequenceIndex = shuffleEnabled ? 0 : (folderFiles.firstIndex(of: file) ?? 0)
-        await playCurrentSequenceFromCurrentIndex()
+        await playCurrentSequenceFromCurrentIndex(autoplay: true)
+    }
+
+    func restore(file: AudioFile, within folderFiles: [AudioFile], artworkURL: URL?) async {
+        AppLogger.audio.info("Restoring file from previous session: \(file.displayName, privacy: .public)")
+        errorMessage = nil
+        self.artworkURL = artworkURL
+
+        let sequence = buildSequence(startingWith: file, from: folderFiles, shuffled: shuffleEnabled)
+        guard !sequence.isEmpty else {
+            AppLogger.audio.error("Restore skipped because playback sequence is empty")
+            return
+        }
+
+        sequenceSourceFiles = folderFiles
+        playbackSequence = sequence
+        currentSequenceIndex = shuffleEnabled ? 0 : (folderFiles.firstIndex(of: file) ?? 0)
+        await playCurrentSequenceFromCurrentIndex(autoplay: false)
     }
 
     func pause() {
@@ -91,7 +110,7 @@ final class AudioEngine {
 
         currentSequenceIndex -= 1
         Task {
-            await playCurrentSequenceFromCurrentIndex()
+            await playCurrentSequenceFromCurrentIndex(autoplay: true)
         }
     }
 
@@ -102,7 +121,7 @@ final class AudioEngine {
 
         currentSequenceIndex += 1
         Task {
-            await playCurrentSequenceFromCurrentIndex()
+            await playCurrentSequenceFromCurrentIndex(autoplay: true)
         }
     }
 
@@ -112,6 +131,7 @@ final class AudioEngine {
         }
 
         shuffleEnabled = enabled
+        playbackSession.saveShuffleEnabled(enabled)
         rebuildSequenceAroundCurrentFile()
         updateRemoteCommandAvailability()
     }
@@ -171,7 +191,7 @@ final class AudioEngine {
         currentSequenceIndex = playbackSequence.firstIndex(of: currentFile) ?? 0
     }
 
-    private func playCurrentSequenceFromCurrentIndex() async {
+    private func playCurrentSequenceFromCurrentIndex(autoplay: Bool) async {
         guard playbackSequence.indices.contains(currentSequenceIndex) else {
             AppLogger.audio.error("Playback sequence index out of bounds: \(self.currentSequenceIndex, privacy: .public)")
             return
@@ -189,6 +209,7 @@ final class AudioEngine {
         duration = file.duration ?? 0
         lastSavedSecond = -1
         restoredFileID = nil
+        playbackSession.saveCurrentFileID(file.id)
 
         for audioFile in upcomingFiles {
             let didStartAccessing = audioFile.url.startAccessingSecurityScopedResource()
@@ -201,9 +222,15 @@ final class AudioEngine {
             playerItemsByID[ObjectIdentifier(item)] = audioFile
         }
 
-        player.play()
-        isPlaying = true
-        AppLogger.audio.info("Playback started")
+        if autoplay {
+            player.play()
+            isPlaying = true
+            AppLogger.audio.info("Playback started")
+        } else {
+            player.pause()
+            isPlaying = false
+            AppLogger.audio.info("Playback queue restored paused")
+        }
         updateCurrentItemState()
         updateNowPlayingInfo()
     }
@@ -368,6 +395,7 @@ final class AudioEngine {
         let identifier = ObjectIdentifier(item)
         if let file = playerItemsByID[identifier] {
             currentFile = file
+            playbackSession.saveCurrentFileID(file.id)
             if let sequenceIndex = playbackSequence.firstIndex(of: file) {
                 currentSequenceIndex = sequenceIndex
             }

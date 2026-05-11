@@ -1,5 +1,46 @@
 import Foundation
 
+struct PlaybackSessionSnapshot: Equatable {
+    var shuffleEnabled: Bool
+    var currentFileID: String?
+    var isNowPlayingPresented: Bool
+}
+
+@MainActor
+struct PlaybackSessionStore {
+    private enum Keys {
+        static let shuffleEnabled = "PlaybackSession.shuffleEnabled"
+        static let currentFileID = "PlaybackSession.currentFileID"
+        static let isNowPlayingPresented = "PlaybackSession.isNowPlayingPresented"
+    }
+
+    private let defaults: UserDefaults
+
+    init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+    }
+
+    var snapshot: PlaybackSessionSnapshot {
+        PlaybackSessionSnapshot(
+            shuffleEnabled: defaults.bool(forKey: Keys.shuffleEnabled),
+            currentFileID: defaults.string(forKey: Keys.currentFileID),
+            isNowPlayingPresented: defaults.bool(forKey: Keys.isNowPlayingPresented)
+        )
+    }
+
+    func saveShuffleEnabled(_ enabled: Bool) {
+        defaults.set(enabled, forKey: Keys.shuffleEnabled)
+    }
+
+    func saveCurrentFileID(_ fileID: String) {
+        defaults.set(fileID, forKey: Keys.currentFileID)
+    }
+
+    func saveNowPlayingPresented(_ isPresented: Bool) {
+        defaults.set(isPresented, forKey: Keys.isNowPlayingPresented)
+    }
+}
+
 actor PlaybackStateStore {
     private struct SavedState: Codable {
         var positions: [String: TimeInterval] = [:]

@@ -50,7 +50,7 @@ Use this when you need to find something fast instead of pretending the folder t
 - `PrydaPlayer/Services/AudioEngine.swift`
   Playback engine, queueing, remote controls, resume behavior, interruptions.
 - `PrydaPlayer/Services/PlaybackState.swift`
-  Persisted resume positions for mixes.
+  Persisted resume positions for mixes plus launch/session state such as shuffle, current file, and whether Now Playing was open.
 - `PrydaPlayer/Services/AppLogger.swift`
   Central `OSLog` categories for debugging.
 
@@ -88,6 +88,8 @@ Use this when you need to find something fast instead of pretending the folder t
   `AudioFile.swift`.
 - Playback / lock screen / resume bugs:
   `AudioEngine.swift`, `PlaybackState.swift`.
+- Launch restore / remembered player UI bugs:
+  `ContentView.swift`, `AudioEngine.swift`, `PlaybackState.swift`, `Folder.swift`.
 - Browse or player UI changes:
   `BrowseView.swift`, `MiniPlayerView.swift`, `NowPlayingView.swift`, `PrydaTheme.swift`.
 - Player UI concepting:

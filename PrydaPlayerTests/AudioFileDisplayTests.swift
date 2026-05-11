@@ -136,4 +136,61 @@ struct AudioFileDisplayTests {
         #expect(file.displayName == "Eric Prydz • ER25/2 - Sonar Barca 2025")
         #expect(file.displayArtistEventName == "Eric Prydz • ER25/2")
     }
+
+    @Test("Finds playback context in nested folder")
+    func findsPlaybackContextInNestedFolder() {
+        let first = AudioFile.make(
+            url: URL(fileURLWithPath: "/tmp/Pryda/1 - First.mp3"),
+            parserPath: "Pryda/1 - First.mp3",
+            parentFolder: "/Pryda",
+            duration: nil,
+            isMix: false
+        )
+        let second = AudioFile.make(
+            url: URL(fileURLWithPath: "/tmp/Pryda/2 - Second.mp3"),
+            parserPath: "Pryda/2 - Second.mp3",
+            parentFolder: "/Pryda",
+            duration: nil,
+            isMix: false
+        )
+        let folder = Folder(
+            name: "Library",
+            url: URL(fileURLWithPath: "/tmp"),
+            subfolders: [
+                Folder(
+                    name: "Pryda",
+                    url: URL(fileURLWithPath: "/tmp/Pryda"),
+                    subfolders: [],
+                    files: [second, first]
+                )
+            ],
+            files: []
+        )
+
+        let context = folder.playbackContext(forFileID: second.id)
+
+        #expect(context?.file == second)
+        #expect(context?.folderFiles == [first, second])
+    }
+
+    @MainActor
+    @Test("Saves playback launch session")
+    func savesPlaybackLaunchSession() {
+        let suiteName = "PlaybackSessionStoreTests.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defer {
+            defaults.removePersistentDomain(forName: suiteName)
+        }
+
+        let store = PlaybackSessionStore(defaults: defaults)
+        store.saveShuffleEnabled(true)
+        store.saveCurrentFileID("file-id")
+        store.saveNowPlayingPresented(true)
+
+        #expect(store.snapshot == PlaybackSessionSnapshot(
+            shuffleEnabled: true,
+            currentFileID: "file-id",
+            isNowPlayingPresented: true
+        ))
+    }
 }
