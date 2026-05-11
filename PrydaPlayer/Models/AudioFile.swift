@@ -17,7 +17,7 @@ struct AudioFile: Identifiable, Hashable, Sendable {
 
     static func make(url: URL, parentFolder: String, duration: TimeInterval?, isMix: Bool) -> AudioFile {
         let filename = url.deletingPathExtension().lastPathComponent
-        let parsed = FilenameParser.parse(path: url.path(percentEncoded: false))
+        let parsed = FilenameEnricher.enrich(FilenameParser.parse(path: url.path(percentEncoded: false)))
 
         return AudioFile(
             url: url,

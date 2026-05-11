@@ -10,6 +10,7 @@
 		0B3ECF82BA7EB38C5C88D60B /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 261D63ECE5F6C01E473DE5D3 /* Assets.xcassets */; };
 		139110F325FE9F85F09712F4 /* FileScanner.swift in Sources */ = {isa = PBXBuildFile; fileRef = BE804D5276DF766E9E5FF369 /* FileScanner.swift */; };
 		3EA2C158672F2716E4C80CEB /* FolderAccess.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3B073D587066736366A2353E /* FolderAccess.swift */; };
+		467AC6E903021116103ED855 /* FilenameEnricher.swift in Sources */ = {isa = PBXBuildFile; fileRef = F193FB8FCD40E6175296FD9D /* FilenameEnricher.swift */; };
 		47CCE89579D3F4375395D1ED /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3F672A815F394812FB5E845B /* ContentView.swift */; };
 		4E35578CB3AD00AABD51E34A /* AudioEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA71834BDA44B73E731963E0 /* AudioEngine.swift */; };
 		537F2D36E39F48A5DA2FFFE1 /* NowPlayingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF5729DFEAFF92BF6D14DC01 /* NowPlayingView.swift */; };
@@ -57,6 +58,7 @@
 		BE804D5276DF766E9E5FF369 /* FileScanner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FileScanner.swift; sourceTree = "<group>"; };
 		CA71834BDA44B73E731963E0 /* AudioEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioEngine.swift; sourceTree = "<group>"; };
 		EBB3AC05158864E29DA80943 /* PrydaPlayerTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = PrydaPlayerTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		F193FB8FCD40E6175296FD9D /* FilenameEnricher.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FilenameEnricher.swift; sourceTree = "<group>"; };
 		FF5729DFEAFF92BF6D14DC01 /* NowPlayingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NowPlayingView.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -115,6 +117,7 @@
 			isa = PBXGroup;
 			children = (
 				054716B0241107823C708FE3 /* AudioFile.swift */,
+				F193FB8FCD40E6175296FD9D /* FilenameEnricher.swift */,
 				66F4D37B3816F2A0F0C68C3E /* FilenameParser.swift */,
 				9160A439F9ACB962E52F95CC /* Folder.swift */,
 			);
@@ -250,6 +253,7 @@
 				90D3452B03364DB0F14ED792 /* BrowseView.swift in Sources */,
 				47CCE89579D3F4375395D1ED /* ContentView.swift in Sources */,
 				139110F325FE9F85F09712F4 /* FileScanner.swift in Sources */,
+				467AC6E903021116103ED855 /* FilenameEnricher.swift in Sources */,
 				5BE27F7BF8DBB76E3332CE7E /* FilenameParser.swift in Sources */,
 				D1D2AF3255196D0E92413F1B /* Folder.swift in Sources */,
 				3EA2C158672F2716E4C80CEB /* FolderAccess.swift in Sources */,
