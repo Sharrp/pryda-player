@@ -70,7 +70,7 @@ struct MiniPlayerView: View {
             .disabled(!audioEngine.canGoNext)
         }
         .padding(10)
-        .animation(PrydaMotion.smooth(duration: 0.23), value: audioEngine.isPlaying)
+        .animation(PrydaMotion.playerState, value: audioEngine.isPlaying)
         .background {
             RoundedRectangle(cornerRadius: 18, style: .continuous)
                 .fill(PrydaTheme.surface.opacity(0.92))
@@ -136,7 +136,7 @@ private struct MiniSphereBadge: View {
                 }
             }
             .scaleEffect(badgeScale)
-            .animation(PrydaMotion.smooth(duration: 0.23), value: badgeScale)
+            .animation(PrydaMotion.playerState, value: badgeScale)
         }
         .frame(width: 52, height: 52)
         .clipShape(Circle())

@@ -83,7 +83,7 @@ struct NowPlayingView: View {
             .foregroundStyle(PrydaTheme.ink)
         }
         .preferredColorScheme(.dark)
-        .animation(PrydaMotion.smooth(duration: 0.23), value: audioEngine.isPlaying)
+        .animation(PrydaMotion.playerState, value: audioEngine.isPlaying)
         .onAppear {
             scrubPosition = audioEngine.currentTime
         }
@@ -408,7 +408,7 @@ private struct AnimatedSphereView: View {
                 }
             }
             .scaleEffect(sphereScale)
-            .animation(PrydaMotion.smooth(duration: 0.23), value: sphereScale)
+            .animation(PrydaMotion.playerState, value: sphereScale)
         }
         .onAppear {
             if isPlaying {

@@ -55,6 +55,9 @@ enum PrydaTheme {
 }
 
 enum PrydaMotion {
+    static let playerStateDuration = 0.23
+    static let playerState = Animation.easeInOut(duration: playerStateDuration)
+
     static func smooth(duration: Double) -> Animation {
         .easeInOut(duration: duration)
     }
