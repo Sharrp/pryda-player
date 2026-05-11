@@ -15,6 +15,8 @@ struct NowPlayingView: View {
         PrydaTheme.palette(for: histogramSeed)
     }
 
+    private let horizontalPadding: CGFloat = 22
+
     var body: some View {
         ZStack {
             PrydaTheme.background
@@ -64,7 +66,7 @@ struct NowPlayingView: View {
                 }
                 .padding(.bottom, 18)
             }
-            .padding(.horizontal, 22)
+            .padding(.horizontal, horizontalPadding)
             .foregroundStyle(PrydaTheme.ink)
         }
         .preferredColorScheme(.dark)
@@ -128,9 +130,11 @@ struct NowPlayingView: View {
                 font: .custom("Avenir Next", size: 30).weight(.medium),
                 foregroundStyle: PrydaTheme.ink,
                 lineHeight: 38,
-                pointsPerSecond: 70
+                pointsPerSecond: 70,
+                leadingInset: horizontalPadding
             )
-            .frame(height: 38)
+            .frame(maxWidth: .infinity, minHeight: 38, maxHeight: 38, alignment: .leading)
+            .padding(.horizontal, -horizontalPadding)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }

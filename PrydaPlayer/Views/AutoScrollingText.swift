@@ -7,6 +7,7 @@ struct AutoScrollingText: View {
     var lineHeight: CGFloat = 24
     var pauseDuration: Duration = .seconds(1.6)
     var pointsPerSecond: Double = 62
+    var leadingInset: CGFloat = 0
 
     @State private var textWidth: CGFloat = 0
     @State private var containerWidth: CGFloat = 0
@@ -20,7 +21,7 @@ struct AutoScrollingText: View {
                     .lineLimit(1)
                     .foregroundStyle(foregroundStyle)
                     .fixedSize(horizontal: true, vertical: false)
-                    .offset(x: offset)
+                    .offset(x: leadingInset + offset)
                     .background {
                         GeometryReader { textProxy in
                             Color.clear
@@ -51,29 +52,29 @@ struct AutoScrollingText: View {
             }
             textWidth = 0
         }
-        .onChange(of: overflowDistance) { _, newValue in
+        .onChange(of: scrollDistance) { _, newValue in
             guard newValue <= 1 else { return }
             offset = 0
         }
-        .task(id: animationID) {
+        .task(id: scrollKey) {
             await runAnimationLoop()
         }
         .accessibilityLabel(text)
     }
 
-    private var animationID: String {
-        "\(text)|\(Int(textWidth.rounded()))|\(Int(containerWidth.rounded()))"
+    private var scrollKey: String {
+        "\(text)|\(Int(scrollDistance.rounded()))"
     }
 
-    private var overflowDistance: CGFloat {
-        max(textWidth - containerWidth, 0)
+    private var scrollDistance: CGFloat {
+        max(textWidth + leadingInset - containerWidth, 0)
     }
 
     @MainActor
     private func runAnimationLoop() async {
         offset = 0
 
-        guard textWidth > 0, containerWidth > 0, overflowDistance > 1 else {
+        guard textWidth > 0, containerWidth > 0, scrollDistance > 1 else {
             return
         }
 
@@ -81,9 +82,10 @@ struct AutoScrollingText: View {
             try? await Task.sleep(for: pauseDuration)
             guard !Task.isCancelled else { return }
 
-            let duration = min(max(Double(overflowDistance) / pointsPerSecond, 2.2), 7.5)
+            let distance = scrollDistance
+            let duration = min(max(Double(distance) / pointsPerSecond, 2.2), 7.5)
             withAnimation(.easeInOut(duration: duration)) {
-                offset = -overflowDistance
+                offset = -distance
             }
 
             try? await Task.sleep(for: .seconds(duration))
