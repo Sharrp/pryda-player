@@ -4,6 +4,7 @@ struct BrowseView: View {
     let folderAccess: FolderAccess
     let fileScanner: FileScanner
     let audioEngine: AudioEngine
+    let histogramLibrary: HistogramLibrary
     var onFirstPlaybackStarted: () -> Void = {}
 
     var body: some View {
@@ -13,11 +14,14 @@ struct BrowseView: View {
                     folder: rootFolder,
                     artworkURL: fileScanner.cachedCoverArtURL,
                     audioEngine: audioEngine,
+                    histogramLibrary: histogramLibrary,
                     isRoot: true,
                     onFirstPlaybackStarted: onFirstPlaybackStarted
                 )
                 .refreshable {
                     await fileScanner.scanSelectedFolder(using: folderAccess)
+                    await histogramLibrary.setMediaRoot(folderAccess.selectedFolderURL)
+                    histogramLibrary.queueLibraryIndexing(fileScanner.rootFolder?.allFiles ?? [])
                 }
             } else if fileScanner.isScanning {
                 ProgressView("Scanning library…")
@@ -42,6 +46,7 @@ private struct FolderDetailView: View {
     let folder: Folder
     let artworkURL: URL?
     let audioEngine: AudioEngine
+    let histogramLibrary: HistogramLibrary
     let isRoot: Bool
     let onFirstPlaybackStarted: () -> Void
     @State private var selectedSubfolder: Folder?
@@ -83,6 +88,9 @@ private struct FolderDetailView: View {
                             AudioFileRow(file: file)
                         }
                         .buttonStyle(.plain)
+                        .onAppear {
+                            histogramLibrary.preheatVisibleTrack(file)
+                        }
                     }
                 } header: {
                     Text(trackSection.title)
@@ -97,6 +105,7 @@ private struct FolderDetailView: View {
                 folder: subfolder,
                 artworkURL: artworkURL,
                 audioEngine: audioEngine,
+                histogramLibrary: histogramLibrary,
                 isRoot: false,
                 onFirstPlaybackStarted: onFirstPlaybackStarted
             )

@@ -4,6 +4,7 @@ struct ContentView: View {
     @State private var folderAccess = FolderAccess()
     @State private var fileScanner = FileScanner()
     @State private var audioEngine = AudioEngine()
+    @State private var histogramLibrary = HistogramLibrary()
     @State private var isPresentingFolderPicker = false
     @State private var isPresentingNowPlaying = false
     @State private var nowPlayingDetent: PresentationDetent = .large
@@ -21,6 +22,7 @@ struct ContentView: View {
                         folderAccess: folderAccess,
                         fileScanner: fileScanner,
                         audioEngine: audioEngine,
+                        histogramLibrary: histogramLibrary,
                         onFirstPlaybackStarted: {
                             nowPlayingDetent = .large
                             isPresentingNowPlaying = true
@@ -56,7 +58,7 @@ struct ContentView: View {
             FolderPickerView(folderAccess: folderAccess)
         }
         .sheet(isPresented: $isPresentingNowPlaying) {
-            NowPlayingView(audioEngine: audioEngine)
+            NowPlayingView(audioEngine: audioEngine, histogramLibrary: histogramLibrary)
                 .presentationDetents([.large], selection: $nowPlayingDetent)
         }
         .tint(PrydaTheme.accent)
@@ -69,6 +71,12 @@ struct ContentView: View {
                 didRestoreLaunchSession = false
                 await scanLibraryAndRestoreSession()
             }
+        }
+        .onChange(of: audioEngine.currentFile?.id) { _, _ in
+            histogramLibrary.prepareCurrentTrack(audioEngine.currentFile)
+        }
+        .onChange(of: audioEngine.isPlaying) { _, isPlaying in
+            histogramLibrary.setPlaybackActive(isPlaying)
         }
         .onChange(of: isPresentingNowPlaying) { _, isPresented in
             playbackSession.saveNowPlayingPresented(isPresented)
@@ -121,7 +129,10 @@ struct ContentView: View {
 
     private func scanLibraryAndRestoreSession() async {
         await fileScanner.scanSelectedFolder(using: folderAccess)
+        await histogramLibrary.setMediaRoot(folderAccess.selectedFolderURL)
+        histogramLibrary.queueLibraryIndexing(fileScanner.rootFolder?.allFiles ?? [])
         await restoreLaunchSessionIfNeeded()
+        histogramLibrary.prepareCurrentTrack(audioEngine.currentFile)
     }
 
     private func restoreLaunchSessionIfNeeded() async {

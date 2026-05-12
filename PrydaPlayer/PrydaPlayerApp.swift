@@ -8,3 +8,4 @@ struct PrydaPlayerApp: App {
         }
     }		                        
 }
+		

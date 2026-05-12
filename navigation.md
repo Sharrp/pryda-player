@@ -37,9 +37,11 @@ Use this when you need to find something fast instead of pretending the folder t
 ## Models
 
 - `PrydaPlayer/Models/AudioFile.swift`
-  File-level content model and filename parsing rules.
+  File-level content model, relative-path identity, and filename parsing rules.
 - `PrydaPlayer/Models/Folder.swift`
-  Recursive folder tree model.
+  Recursive folder tree model plus lookup helpers for playback and library-wide file traversal.
+- `PrydaPlayer/Models/TrackHistogram.swift`
+  Histogram bucket model plus render-width downsampling for the seek UI.
 
 ## Services
 
@@ -53,6 +55,8 @@ Use this when you need to find something fast instead of pretending the folder t
   Persisted resume positions for mixes plus launch/session state such as shuffle, current file, and whether Now Playing was open.
 - `PrydaPlayer/Services/AppLogger.swift`
   Central `OSLog` categories for debugging.
+- `PrydaPlayer/Services/HistogramLibrary.swift`
+  Lazy histogram generation, cache lookup/writes under `<media-root>/.app/histograms/`, and prioritization between current-track, visible-track, and idle indexing work.
 
 ## Views
 
@@ -92,6 +96,8 @@ Use this when you need to find something fast instead of pretending the folder t
   `ContentView.swift`, `AudioEngine.swift`, `PlaybackState.swift`, `Folder.swift`.
 - Browse or player UI changes:
   `BrowseView.swift`, `MiniPlayerView.swift`, `NowPlayingView.swift`, `PrydaTheme.swift`.
+- Histogram generation / cache / seek-band behavior:
+  `HistogramLibrary.swift`, `TrackHistogram.swift`, `NowPlayingView.swift`, then `ContentView.swift` / `BrowseView.swift` for scheduling behavior.
 - Player UI concepting:
   `prototypes/v1/Pryda Player.html`, then translate the chosen direction into `NowPlayingView.swift`.
 

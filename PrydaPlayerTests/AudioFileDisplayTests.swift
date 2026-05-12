@@ -7,6 +7,7 @@ struct AudioFileDisplayTests {
     func displaysArtistAndEvent() {
         let file = AudioFile(
             url: URL(fileURLWithPath: "/tmp/ER28/1 - ID.mp3"),
+            relativePath: "ER28/1 - ID.mp3",
             filename: "1 - ID",
             displayName: "Eric Prydz - Epic Radio 28 ID",
             artistName: "Eric Prydz",
@@ -25,6 +26,7 @@ struct AudioFileDisplayTests {
     func displaysArtistOnlyWithoutEvent() {
         let file = AudioFile(
             url: URL(fileURLWithPath: "/tmp/On Off.m4a"),
+            relativePath: "On Off.m4a",
             filename: "On Off",
             displayName: "Cirez D - On Off",
             artistName: "Cirez D",

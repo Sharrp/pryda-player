@@ -2,6 +2,7 @@ import Foundation
 
 struct AudioFile: Identifiable, Hashable, Sendable {
     let url: URL
+    let relativePath: String
     let filename: String
     let displayName: String
     let artistName: String?
@@ -37,6 +38,7 @@ struct AudioFile: Identifiable, Hashable, Sendable {
 
         return AudioFile(
             url: url,
+            relativePath: parserPath ?? url.lastPathComponent,
             filename: filename,
             displayName: displayName(for: parsed),
             artistName: parsed.artist,

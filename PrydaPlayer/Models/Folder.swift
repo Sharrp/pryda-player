@@ -29,6 +29,10 @@ struct Folder: Identifiable, Hashable, Sendable {
         }
     }
 
+    var allFiles: [AudioFile] {
+        files + subfolders.flatMap(\.allFiles)
+    }
+
     func playbackContext(forFileID fileID: String) -> PlaybackContext? {
         if let file = sortedFiles.first(where: { $0.id == fileID }) {
             return PlaybackContext(file: file, folderFiles: sortedFiles)
