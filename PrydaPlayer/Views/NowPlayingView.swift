@@ -270,7 +270,7 @@ private struct HistogramSeekBand: View {
         VStack(spacing: 15) {
             GeometryReader { proxy in
                 let width = max(proxy.size.width, 1)
-                let barCount = isScrubbing ? 220 : 110
+                let barCount = 220
                 let displayedTime = activeScrubTime ?? currentTime
                 let progress = progress(for: displayedTime)
                 let playheadX = min(max(progress * width, 0), width)
@@ -410,6 +410,9 @@ private struct HistogramBars: View {
                 let spikeColor = isPast ? palette.accent : PrydaTheme.ink.opacity(0.42)
                 let spikeWidth = min(isScrubbing ? 1.4 : 1.1, barWidth)
 
+                let isDetailBar = index % 2 != 0
+                let barOpacity: Double = isDetailBar && !isScrubbing ? 0 : 1
+
                 ZStack(alignment: .bottom) {
                     RoundedRectangle(cornerRadius: 0.8, style: .continuous)
                         .fill(bodyColor)
@@ -427,6 +430,7 @@ private struct HistogramBars: View {
                         )
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+                .opacity(barOpacity)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
