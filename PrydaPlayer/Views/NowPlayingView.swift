@@ -288,16 +288,22 @@ private struct HistogramSeekBand: View {
 
                     Rectangle()
                         .fill(isScrubbing ? palette.accent : PrydaTheme.inkDim)
-                        .frame(width: isScrubbing ? 1.5 : 1, height: isScrubbing ? 106 : 60)
+                        .frame(width: isScrubbing ? 1.5 : 1, height: isScrubbing ? 88 : 78)
                         .shadow(color: palette.accent.opacity(isScrubbing ? 0.75 : 0), radius: 14)
                         .offset(x: playheadX)
                         .animation(isScrubbing ? nil : PrydaMotion.smooth(duration: 0.28), value: playheadX)
 
                     if isScrubbing {
+                        let labelWidth: CGFloat = 64
+                        let alignment = labelAlignment(playheadX: playheadX, width: width, labelWidth: labelWidth)
                         Text(displayedTime.formattedClock)
                             .font(.system(size: 22, weight: .semibold, design: .monospaced))
                             .foregroundStyle(palette.accentSecondary)
-                            .offset(x: labelOffset(playheadX: playheadX, width: width), y: -88)
+                            .frame(width: labelWidth, alignment: alignment)
+                            .offset(
+                                x: labelOffset(playheadX: playheadX, width: width, labelWidth: labelWidth),
+                                y: -98
+                            )
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
@@ -376,8 +382,7 @@ private struct HistogramSeekBand: View {
         }
     }
 
-    private func labelOffset(playheadX: CGFloat, width: CGFloat) -> CGFloat {
-        let labelWidth: CGFloat = 88
+    private func labelOffset(playheadX: CGFloat, width: CGFloat, labelWidth: CGFloat) -> CGFloat {
         if playheadX < labelWidth / 2 {
             return 0
         }
@@ -385,6 +390,16 @@ private struct HistogramSeekBand: View {
             return width - labelWidth
         }
         return playheadX - labelWidth / 2
+    }
+
+    private func labelAlignment(playheadX: CGFloat, width: CGFloat, labelWidth: CGFloat) -> Alignment {
+        if playheadX < labelWidth / 2 {
+            return .leading
+        }
+        if playheadX > width - labelWidth / 2 {
+            return .trailing
+        }
+        return .center
     }
 }
 
