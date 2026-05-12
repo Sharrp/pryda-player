@@ -1,7 +1,7 @@
 # Pryda Player
 
 ## Quick Reference
-- **Platform**: iOS 18+
+- **Platform**: iOS 26+
 - **Language**: Swift 6.0
 - **UI Framework**: SwiftUI
 - **Audio**: AVFoundation (AVQueuePlayer)

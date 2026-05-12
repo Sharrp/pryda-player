@@ -46,11 +46,31 @@ private struct FolderDetailView: View {
     let onFirstPlaybackStarted: () -> Void
     @State private var selectedSubfolder: Folder?
 
+    private var trackSections: [TrackSection] {
+        TrackSection.group(files: folder.sortedFiles)
+    }
+
     var body: some View {
         List {
             Section {
-                if !folder.sortedFiles.isEmpty {
-                    ForEach(folder.sortedFiles) { file in
+                if trackSections.isEmpty {
+                    ContentUnavailableView(
+                        "No tracks here",
+                        systemImage: "music.note.list",
+                        description: Text(folder.sortedSubfolders.isEmpty
+                                          ? "This folder is empty. A bold artistic choice, but not very playable."
+                                          : "Open the folder menu to jump into a child folder with tracks.")
+                    )
+                    .foregroundStyle(PrydaTheme.inkDim)
+                }
+            } header: {
+                tracksHeader
+            }
+            .sectionIndexLabel(nil)
+
+            ForEach(trackSections) { trackSection in
+                Section {
+                    ForEach(trackSection.files) { file in
                         Button {
                             Task {
                                 let shouldPresentNowPlaying = !audioEngine.isPlaying
@@ -64,20 +84,13 @@ private struct FolderDetailView: View {
                         }
                         .buttonStyle(.plain)
                     }
-                } else {
-                    ContentUnavailableView(
-                        "No tracks here",
-                        systemImage: "music.note.list",
-                        description: Text(folder.sortedSubfolders.isEmpty
-                                          ? "This folder is empty. A bold artistic choice, but not very playable."
-                                          : "Open the folder menu to jump into a child folder with tracks.")
-                    )
-                    .foregroundStyle(PrydaTheme.inkDim)
+                } header: {
+                    Text(trackSection.title)
                 }
-            } header: {
-                tracksHeader
+                .sectionIndexLabel(trackSection.title)
             }
         }
+        .listSectionIndexVisibility(.visible)
         .navigationTitle(isRoot ? "Library" : folder.name)
         .navigationDestination(item: $selectedSubfolder) { subfolder in
             FolderDetailView(
@@ -132,40 +145,80 @@ private struct FolderDetailView: View {
     }
 }
 
+private struct TrackSection: Identifiable {
+    let title: String
+    let files: [AudioFile]
+
+    var id: String { title }
+
+    static func group(files: [AudioFile]) -> [TrackSection] {
+        Dictionary(grouping: files, by: sectionTitle)
+            .map { title, files in
+                TrackSection(title: title, files: files)
+            }
+            .sorted { lhs, rhs in
+                if lhs.title == "#" {
+                    return false
+                }
+                if rhs.title == "#" {
+                    return true
+                }
+
+                return lhs.title.localizedCaseInsensitiveCompare(rhs.title) == .orderedAscending
+            }
+    }
+
+    private static func sectionTitle(for file: AudioFile) -> String {
+        guard let firstScalar = file.titleName.trimmingCharacters(in: .whitespacesAndNewlines).unicodeScalars.first else {
+            return "#"
+        }
+
+        let firstCharacter = String(firstScalar).uppercased()
+        guard firstCharacter.range(of: #"^[A-Z]$"#, options: .regularExpression) != nil else {
+            return "#"
+        }
+
+        return firstCharacter
+    }
+}
+
 private struct AudioFileRow: View {
     let file: AudioFile
 
     var body: some View {
-        HStack(spacing: 12) {
-            Image(systemName: file.isMix ? "waveform.circle.fill" : "music.note")
-                .font(.title3)
-                .foregroundStyle(file.isMix ? PrydaTheme.accentSecondary : PrydaTheme.accent)
-                .frame(width: 28)
+        VStack(alignment: .leading, spacing: 4) {
+            Text(file.titleName)
+                .font(.body)
+                .foregroundStyle(PrydaTheme.ink)
+                .lineLimit(1)
+                .truncationMode(.tail)
 
-            VStack(alignment: .leading, spacing: 4) {
-                Text(file.titleName)
-                    .foregroundStyle(PrydaTheme.ink)
+            HStack(alignment: .firstTextBaseline, spacing: 12) {
                 Text(file.displayArtistEventName)
                     .font(.subheadline)
                     .foregroundStyle(PrydaTheme.inkDim)
                     .lineLimit(1)
                     .truncationMode(.tail)
-                HStack(spacing: 8) {
-                    if file.isMix {
-                        Text("Mix")
-                    }
-                    if let duration = file.duration {
-                        Text(duration.formattedClock)
-                    }
-                }
-                .font(.caption)
-                .foregroundStyle(PrydaTheme.inkDim)
-            }
 
-            Spacer()
+                Spacer(minLength: 12)
+
+                Text(durationLabel)
+                    .font(.caption.monospacedDigit())
+                    .foregroundStyle(PrydaTheme.inkDim)
+                    .lineLimit(1)
+            }
         }
-        .padding(.vertical, 4)
+        .padding(.vertical, 2)
         .contentShape(Rectangle())
         .listRowBackground(PrydaTheme.surface.opacity(0.55))
+        .listRowInsets(EdgeInsets(top: 6, leading: 16, bottom: 6, trailing: 30))
+    }
+
+    private var durationLabel: String {
+        guard let duration = file.duration else {
+            return file.isMix ? "Mix" : ""
+        }
+
+        return file.isMix ? "Mix • \(duration.formattedClock)" : duration.formattedClock
     }
 }

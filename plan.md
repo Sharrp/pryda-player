@@ -5,7 +5,7 @@
 Create the Xcode project and get a blank app running on a device.
 
 - Create new project: App, SwiftUI, Swift, bundle ID `com.5hrp.pryda-player`
-- Deployment target iOS 18.0
+- Deployment target iOS 26.0
 - Add Background Modes capability: "Audio, AirPlay, and Picture in Picture"
 - Add iCloud capability (document picker access, not CloudKit container)
 - Build and run on device to confirm blank app launches

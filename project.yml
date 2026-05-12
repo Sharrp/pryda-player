@@ -2,7 +2,7 @@ name: PrydaPlayer
 options:
   minimumXcodeGenVersion: 2.45.0
   deploymentTarget:
-    iOS: "18.0"
+    iOS: "26.0"
 settings:
   base:
     PRODUCT_BUNDLE_IDENTIFIER: com.5hrp.pryda-player
@@ -14,7 +14,7 @@ targets:
   PrydaPlayer:
     type: application
     platform: iOS
-    deploymentTarget: "18.0"
+    deploymentTarget: "26.0"
     sources:
       - path: PrydaPlayer
         excludes:
@@ -46,7 +46,7 @@ targets:
   PrydaPlayerTests:
     type: bundle.unit-test
     platform: iOS
-    deploymentTarget: "18.0"
+    deploymentTarget: "26.0"
     sources:
       - path: PrydaPlayerTests
     dependencies:

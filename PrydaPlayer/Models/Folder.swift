@@ -19,7 +19,14 @@ struct Folder: Identifiable, Hashable, Sendable {
     }
 
     var sortedFiles: [AudioFile] {
-        files.sorted { $0.displayName.localizedCaseInsensitiveCompare($1.displayName) == .orderedAscending }
+        files.sorted {
+            let titleComparison = $0.titleName.localizedCaseInsensitiveCompare($1.titleName)
+            if titleComparison != .orderedSame {
+                return titleComparison == .orderedAscending
+            }
+
+            return $0.displayArtistEventName.localizedCaseInsensitiveCompare($1.displayArtistEventName) == .orderedAscending
+        }
     }
 
     func playbackContext(forFileID fileID: String) -> PlaybackContext? {
