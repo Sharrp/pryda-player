@@ -264,38 +264,40 @@ private struct HistogramSeekBand: View {
     let timeColor: Color
     let onScrubChanged: (Double) -> Void
     let onScrubEnded: (Double) -> Void
-    @State private var dragLocationX: CGFloat?
-    @State private var dragTime: Double?
-
-    private var progress: Double {
-        min(max(currentTime / max(duration, 1), 0), 1)
-    }
+    @State private var activeScrubTime: Double?
 
     var body: some View {
         VStack(spacing: 15) {
             GeometryReader { proxy in
                 let width = max(proxy.size.width, 1)
-                let playheadX = min(max(progress * width, 0), width)
                 let barCount = isScrubbing ? 220 : 110
-                let indicatorX = min(max(dragLocationX ?? playheadX, 0), width)
-                let indicatorProgress = min(max(Double(indicatorX / width), 0), 1)
-                let displayedTime = dragTime ?? currentTime
+                let displayedTime = activeScrubTime ?? currentTime
+                let progress = progress(for: displayedTime)
+                let playheadX = min(max(progress * width, 0), width)
+                let zoomScale: CGFloat = isScrubbing ? 3 : 1
+                let histogramOffset = isScrubbing ? playheadX * -2 : 0
 
                 ZStack(alignment: .bottomLeading) {
-                    histogramLayer(barCount: barCount, progress: indicatorProgress)
+                    histogramLayer(
+                        width: width,
+                        barCount: barCount,
+                        progress: progress,
+                        zoomScale: zoomScale,
+                        histogramOffset: histogramOffset
+                    )
 
                     Rectangle()
                         .fill(isScrubbing ? palette.accent : PrydaTheme.inkDim)
                         .frame(width: isScrubbing ? 1.5 : 1, height: isScrubbing ? 106 : 60)
                         .shadow(color: palette.accent.opacity(isScrubbing ? 0.75 : 0), radius: 14)
-                        .offset(x: indicatorX)
-                        .animation(isScrubbing ? nil : PrydaMotion.smooth(duration: 0.28), value: indicatorX)
+                        .offset(x: playheadX)
+                        .animation(isScrubbing ? nil : PrydaMotion.smooth(duration: 0.28), value: playheadX)
 
                     if isScrubbing {
                         Text(displayedTime.formattedClock)
                             .font(.system(size: 22, weight: .semibold, design: .monospaced))
                             .foregroundStyle(palette.accentSecondary)
-                            .offset(x: labelOffset(playheadX: indicatorX, width: width), y: -88)
+                            .offset(x: labelOffset(playheadX: playheadX, width: width), y: -88)
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
@@ -305,18 +307,15 @@ private struct HistogramSeekBand: View {
                         .onChanged { value in
                             let boundedX = min(max(value.location.x, 0), width)
                             let nextTime = time(for: boundedX, width: width)
-                            dragLocationX = boundedX
-                            dragTime = nextTime
+                            activeScrubTime = nextTime
                             onScrubChanged(nextTime)
                         }
                         .onEnded { value in
                             let boundedX = min(max(value.location.x, 0), width)
                             let nextTime = time(for: boundedX, width: width)
-                            dragLocationX = boundedX
-                            dragTime = nextTime
+                            activeScrubTime = nextTime
                             onScrubEnded(nextTime)
-                            dragLocationX = nil
-                            dragTime = nil
+                            activeScrubTime = nil
                         }
                 )
             }
@@ -342,18 +341,31 @@ private struct HistogramSeekBand: View {
         return Double(boundedX / width) * duration
     }
 
+    private func progress(for time: Double) -> Double {
+        min(max(time / max(duration, 1), 0), 1)
+    }
+
     @ViewBuilder
-    private func histogramLayer(barCount: Int, progress: Double) -> some View {
+    private func histogramLayer(
+        width: CGFloat,
+        barCount: Int,
+        progress: Double,
+        zoomScale: CGFloat,
+        histogramOffset: CGFloat
+    ) -> some View {
         switch histogramState {
         case .ready(let histogram):
             HistogramBars(
                 progress: progress,
                 bars: histogram.displayBars(barCount: barCount),
                 isScrubbing: isScrubbing,
-                palette: palette
+                palette: palette,
+                totalWidth: width
             )
             .opacity(isScrubbing ? 1 : 0.55)
-            .frame(height: isScrubbing ? 78 : 58)
+            .frame(width: width, height: isScrubbing ? 78 : 58, alignment: .bottomLeading)
+            .scaleEffect(x: zoomScale, y: 1, anchor: .leading)
+            .offset(x: histogramOffset)
             .animation(PrydaMotion.smooth(duration: 0.28), value: isScrubbing)
         case .loading:
             HistogramStatusBand(message: "Loading histogram...", palette: palette)
@@ -381,6 +393,14 @@ private struct HistogramBars: View {
     let bars: [RenderedHistogramBar]
     let isScrubbing: Bool
     let palette: PrydaPalette
+    let totalWidth: CGFloat
+
+    private var barWidth: CGFloat {
+        let spacing: CGFloat = 1
+        let count = max(bars.count, 1)
+        let totalSpacing = CGFloat(count - 1) * spacing
+        return max((totalWidth - totalSpacing) / CGFloat(count), 0.5)
+    }
 
     var body: some View {
         HStack(alignment: .bottom, spacing: 1) {
@@ -388,6 +408,7 @@ private struct HistogramBars: View {
                 let isPast = Double(index) / Double(max(bars.count - 1, 1)) < progress
                 let bodyColor = isPast ? palette.accent.opacity(0.48) : PrydaTheme.ink.opacity(0.22)
                 let spikeColor = isPast ? palette.accent : PrydaTheme.ink.opacity(0.42)
+                let spikeWidth = min(isScrubbing ? 1.4 : 1.1, barWidth)
 
                 ZStack(alignment: .bottom) {
                     RoundedRectangle(cornerRadius: 0.8, style: .continuous)
@@ -396,7 +417,7 @@ private struct HistogramBars: View {
 
                     Rectangle()
                         .fill(spikeColor)
-                        .frame(width: isScrubbing ? 1.4 : 1.1)
+                        .frame(width: spikeWidth)
                         .frame(height: max(10, CGFloat(bar.spike) * 78))
                         .shadow(
                             color: isPast && isScrubbing && index > Int(progress * Double(bars.count)) - 5
@@ -409,7 +430,6 @@ private struct HistogramBars: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
-        .drawingGroup()
     }
 }
 
