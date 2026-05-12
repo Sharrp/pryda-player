@@ -45,3 +45,20 @@ Some key aspects: easy navigation, stress-free scribbing, minimalistic, fresh (c
 - Metadata (playback positions, etc.) stored in app-internal database, not in the iCloud folder
 - SwiftUI for UI
 - AVFoundation for audio engine
+
+## Histograms
+- Histograms are a seeking aid only. Playback, queueing, and scrubbing must work even when no histogram exists.
+- V1 histogram data is simple amplitude-derived data, not a sophisticated perceptual loudness or musical-intensity analysis.
+- Store presentation-independent zoom-resolution buckets; default view is calculated in memory from zoom buckets for the current render width.
+- Target zoom resolution: one bucket per `0.25s` of audio.
+- Each bucket stores normalized `peak` and `rms` `Float` values. Rendering can use either or blend them later.
+- Generate histograms lazily: current playing track first, visible/nearby tracks opportunistically, wider library indexing only when idle and playback is stopped.
+- Do not trigger bulk iCloud downloads just to build histograms. Generate only when a file is already local or already being downloaded for playback.
+- Playback has absolute priority. Histogram jobs must be cancellable/chunked/yielding, and non-current jobs should throttle or pause during playback.
+- If playback switches to a track with no histogram, promote that track's job, but keep it off the main thread and below audio playback priority.
+- While the current track histogram is being calculated, the seek UI shows `Loading histogram...`; no synthetic skeleton bars.
+- If generation fails, log the error, mark the histogram as failed for retry later, and show `Histogram unavailable` without disrupting playback.
+- Cache histograms under `<media-root>/.app/histograms/`.
+- Cache lookup should include a stable hash of the track's relative path plus a content checksum. Invalidation is based on checksum changes.
+- Compute the checksum during the same decode/scan pass used to calculate amplitudes; avoid a separate full-file read.
+- V1 accuracy bar: good enough to see loud/quiet sections, drops, and breakdowns approximately. No sample-accurate waveform promise, because we are not accidentally shipping a DAW.
