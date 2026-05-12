@@ -3,6 +3,10 @@ import SwiftUI
 struct MiniPlayerView: View {
     let audioEngine: AudioEngine
 
+    private var playerPalette: PrydaPalette {
+        audioEngine.isPlaying ? PrydaTheme.palette(for: histogramSeed) : PrydaTheme.pausedPalette
+    }
+
     private var titleColor: Color {
         audioEngine.isPlaying ? PrydaTheme.ink : PrydaTheme.pausedInk
     }
@@ -11,10 +15,22 @@ struct MiniPlayerView: View {
         audioEngine.isPlaying ? PrydaTheme.inkDim : PrydaTheme.pausedInkDim
     }
 
+    private var primaryControlColor: Color {
+        playerPalette.accent.opacity(0.95)
+    }
+
+    private var secondaryControlColor: Color {
+        playerPalette.accent.opacity(0.58)
+    }
+
+    private var histogramSeed: Int {
+        audioEngine.currentFile?.filename.unicodeScalars.reduce(17) { partial, scalar in
+            partial &+ Int(scalar.value)
+        } ?? 17
+    }
+
     var body: some View {
         HStack(spacing: 12) {
-            MiniSphereBadge(isPlaying: audioEngine.isPlaying)
-
             VStack(alignment: .leading, spacing: 3) {
                 AutoScrollingText(
                     text: audioEngine.currentFile?.titleName ?? "Nothing playing",
@@ -45,7 +61,7 @@ struct MiniPlayerView: View {
                     .frame(width: 36, height: 36)
             }
             .buttonStyle(.plain)
-            .foregroundStyle(secondaryColor)
+            .foregroundStyle(secondaryControlColor)
             .disabled(!audioEngine.canGoPrevious)
 
             Button {
@@ -56,7 +72,7 @@ struct MiniPlayerView: View {
                     .frame(width: 42, height: 42)
             }
             .buttonStyle(.plain)
-            .foregroundStyle(titleColor)
+            .foregroundStyle(primaryControlColor)
 
             Button {
                 audioEngine.goToNext()
@@ -66,7 +82,7 @@ struct MiniPlayerView: View {
                     .frame(width: 36, height: 36)
             }
             .buttonStyle(.plain)
-            .foregroundStyle(secondaryColor)
+            .foregroundStyle(secondaryControlColor)
             .disabled(!audioEngine.canGoNext)
         }
         .padding(10)
@@ -76,88 +92,9 @@ struct MiniPlayerView: View {
                 .fill(PrydaTheme.surface.opacity(0.92))
                 .overlay {
                     RoundedRectangle(cornerRadius: 18, style: .continuous)
-                        .strokeBorder(PrydaTheme.inkFaint)
+                        .strokeBorder(playerPalette.accent.opacity(audioEngine.isPlaying ? 0.28 : 0.18))
                 }
                 .shadow(color: .black.opacity(0.35), radius: 24, y: 12)
         }
-    }
-}
-
-private struct MiniSphereBadge: View {
-    let isPlaying: Bool
-    @State private var rotationalMotion = PrydaRotationalMotionState()
-
-    private var badgeScale: CGFloat {
-        isPlaying ? 1 : 0.8
-    }
-
-    var body: some View {
-        ZStack {
-            TimelineView(.animation(minimumInterval: 1.0 / 20.0)) { context in
-                Canvas { canvasContext, size in
-                    let center = CGPoint(x: size.width / 2, y: size.height / 2)
-                    let time = rotationalMotion.accumulatedTime
-                    let pulse = isPlaying ? (sin(time * 2.6) + 1) * 0.5 : 0
-
-                    canvasContext.fill(
-                        Path(ellipseIn: CGRect(x: 0, y: 0, width: size.width, height: size.height)),
-                        with: .radialGradient(
-                            Gradient(colors: [
-                                (isPlaying ? PrydaTheme.accent : PrydaTheme.pausedInk).opacity(0.52 + pulse * 0.18),
-                                (isPlaying ? PrydaTheme.halo : PrydaTheme.pausedInkDim).opacity(0.28),
-                                PrydaTheme.background.opacity(0.2)
-                            ]),
-                            center: center,
-                            startRadius: 1,
-                            endRadius: size.width / 2
-                        )
-                    )
-                }
-                .onAppear {
-                    advanceMotion(to: context.date.timeIntervalSinceReferenceDate)
-                }
-                .onChange(of: context.date) { _, newDate in
-                    advanceMotion(to: newDate.timeIntervalSinceReferenceDate)
-                }
-            }
-            TimelineView(.animation(minimumInterval: 1.0 / 20.0)) { context in
-                Canvas { canvasContext, size in
-                    let center = CGPoint(x: size.width / 2, y: size.height / 2)
-                    let radius = min(size.width, size.height) * 0.36
-                    let time = rotationalMotion.accumulatedTime
-
-                    for index in 0..<34 {
-                        let angle = Double(index) * 2.399 + time * 0.45
-                        let distance = radius * CGFloat(0.25 + Double(index % 11) / 12.0)
-                        let point = CGPoint(
-                            x: center.x + cos(angle) * distance,
-                            y: center.y + sin(angle) * distance
-                        )
-                        canvasContext.fill(
-                            Path(CGRect(x: point.x - 1, y: point.y - 1, width: 2, height: 2)),
-                            with: .color(PrydaTheme.ink.opacity(0.45))
-                        )
-                    }
-                }
-            }
-            .scaleEffect(badgeScale)
-            .animation(PrydaMotion.playerState, value: badgeScale)
-        }
-        .frame(width: 52, height: 52)
-        .clipShape(Circle())
-        .overlay {
-            Circle()
-                .strokeBorder(PrydaTheme.inkFaint)
-        }
-        .onAppear {
-            rotationalMotion.initialize(isPlaying: isPlaying, now: Date.timeIntervalSinceReferenceDate)
-        }
-        .onChange(of: isPlaying) { _, playing in
-            rotationalMotion.setPlaying(playing, now: Date.timeIntervalSinceReferenceDate)
-        }
-    }
-
-    private func advanceMotion(to currentReferenceTime: TimeInterval) {
-        rotationalMotion.advance(to: currentReferenceTime)
     }
 }
