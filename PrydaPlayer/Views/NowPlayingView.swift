@@ -481,8 +481,8 @@ private struct AnimatedSphereView: View {
     let palette: PrydaPalette
     let isPlaying: Bool
     let isDimmed: Bool
-    private let points = SpherePoint.make(count: 2_200)
-    @State private var spinMotion = PrydaRotationalMotionState()
+    private let mesh = IcosphereMesh.make(subdivision: WireframeSphereParameters.meshSubdivision)
+    @State private var pulseMotion = WireframePulseMotionState()
 
     private var sphereScale: CGFloat {
         isPlaying ? 1 : 0.8
@@ -492,8 +492,8 @@ private struct AnimatedSphereView: View {
         ZStack {
             TimelineView(.animation(minimumInterval: 1.0 / 30.0)) { _ in
                 Canvas { canvasContext, size in
-                    let scale = min(size.width, size.height) * 0.44
-                    let center = CGPoint(x: size.width / 2, y: size.height * 0.445)
+                    let scale = min(size.width, size.height) * 0.46 * WireframeSphereParameters.scale
+                    let center = CGPoint(x: size.width / 2, y: size.height * WireframeSphereParameters.verticalPosition)
                     let dim = isDimmed ? 0.4 : 1
 
                     drawHalo(in: canvasContext, size: size, center: center, scale: scale, dim: dim)
@@ -501,38 +501,40 @@ private struct AnimatedSphereView: View {
             }
             TimelineView(.animation(minimumInterval: 1.0 / 30.0)) { context in
                 Canvas { canvasContext, size in
-                    let time = spinMotion.accumulatedTime
-                    let scale = min(size.width, size.height) * 0.44
-                    let center = CGPoint(x: size.width / 2, y: size.height * 0.445)
+                    let matrix = pulseMotion.displayMatrix
+                    let scale = min(size.width, size.height) * 0.46 * WireframeSphereParameters.scale
+                    let center = CGPoint(x: size.width / 2, y: size.height * WireframeSphereParameters.verticalPosition)
                     let dim = isDimmed ? 0.4 : 1
 
-                    drawDots(in: canvasContext, time: time, center: center, scale: scale, dim: dim)
+                    drawWireframe(
+                        in: canvasContext,
+                        matrix: matrix,
+                        center: center,
+                        scale: scale,
+                        dim: dim
+                    )
                 }
                 .onAppear {
-                    advanceSpin(to: context.date.timeIntervalSinceReferenceDate)
+                    pulseMotion.initialize(isPlaying: isPlaying, now: context.date.timeIntervalSinceReferenceDate)
                 }
                 .onChange(of: context.date) { _, newDate in
-                    advanceSpin(to: newDate.timeIntervalSinceReferenceDate)
+                    pulseMotion.advance(to: newDate.timeIntervalSinceReferenceDate)
                 }
             }
             .scaleEffect(sphereScale)
             .animation(PrydaMotion.playerState, value: sphereScale)
         }
         .onAppear {
-            spinMotion.initialize(isPlaying: isPlaying, now: Date.timeIntervalSinceReferenceDate)
+            pulseMotion.initialize(isPlaying: isPlaying, now: Date.timeIntervalSinceReferenceDate)
         }
         .onChange(of: isPlaying) { _, playing in
-            spinMotion.setPlaying(playing, now: Date.timeIntervalSinceReferenceDate)
+            pulseMotion.setPlaying(playing, now: Date.timeIntervalSinceReferenceDate)
         }
-    }
-
-    private func advanceSpin(to currentReferenceTime: TimeInterval) {
-        spinMotion.advance(to: currentReferenceTime)
     }
 
     private func drawHalo(in context: GraphicsContext, size: CGSize, center: CGPoint, scale: CGFloat, dim: Double) {
         let gradient = Gradient(stops: [
-            .init(color: palette.halo.opacity(0.42 * dim), location: 0),
+            .init(color: palette.halo.opacity(0.16 * dim), location: 0),
             .init(color: palette.halo.opacity(0.12 * dim), location: 0.45),
             .init(color: palette.halo.opacity(0), location: 1)
         ])
@@ -547,68 +549,353 @@ private struct AnimatedSphereView: View {
         )
     }
 
-    private func drawDots(in context: GraphicsContext, time: TimeInterval, center: CGPoint, scale: CGFloat, dim: Double) {
-        let yaw = time * 0.32
-        let pitch = -0.16
-        let cy = cos(yaw)
-        let sy = sin(yaw)
-        let cp = cos(pitch)
-        let sp = sin(pitch)
-        let phase = time * 1.2
+    private func drawWireframe(
+        in context: GraphicsContext,
+        matrix: Matrix3,
+        center: CGPoint,
+        scale: CGFloat,
+        dim: Double
+    ) {
+        let rotated = mesh.vertices.map { matrix.applying(to: $0) }
+        let strokeStyle = StrokeStyle(lineWidth: WireframeSphereParameters.lineWidth, lineCap: .round)
 
-        for point in points {
-            let x1 = point.x * cy + point.z * sy
-            let z1 = -point.x * sy + point.z * cy
-            let y2 = point.y * cp - z1 * sp
-            let z2 = point.y * sp + z1 * cp
-            let depth = (z2 + 1.2) / 2.2
-            let isFront = z2 > -0.05
-            let twinkle = 0.85 + 0.15 * sin(phase + point.phase)
-            let alphaBase = isFront ? 0.20 + depth * 0.55 : 0.05 + depth * 0.08
-            let alpha = max(0, min(1, alphaBase * twinkle * dim * 0.85))
-            let mix = (point.y + 1) * 0.5
-            let color = Color(
-                red: palette.dotLow.red * (1 - mix) + palette.dotHigh.red * mix,
-                green: palette.dotLow.green * (1 - mix) + palette.dotHigh.green * mix,
-                blue: palette.dotLow.blue * (1 - mix) + palette.dotHigh.blue * mix
-            )
-            let dotSize = CGFloat(1.4 + depth * 1.8)
-            let rect = CGRect(
-                x: center.x + x1 * Double(scale) - Double(dotSize / 2),
-                y: center.y + y2 * Double(scale) - Double(dotSize / 2),
-                width: dotSize,
-                height: dotSize
-            )
+        for edge in mesh.edges {
+            let start = rotated[edge.start]
+            let end = rotated[edge.end]
+            let fade = smoothstep((start.z + end.z) * 0.25 + 0.5)
+            let alpha = (0.10 + 0.85 * fade) * dim
+            let path = Path { path in
+                path.move(to: projectedPoint(start, center: center, scale: scale))
+                path.addLine(to: projectedPoint(end, center: center, scale: scale))
+            }
 
-            context.fill(Path(rect), with: .color(color.opacity(alpha)))
+            context.stroke(path, with: .color(edgeColor(fade: fade).opacity(alpha)), style: strokeStyle)
         }
+
+        guard WireframeSphereParameters.vertexDot > 0.05 else { return }
+
+        for vertex in rotated {
+            let fade = smoothstep((vertex.z + 1) * 0.5)
+            let alpha = (0.18 + 0.78 * fade) * dim
+            guard alpha >= 0.04 else { continue }
+
+            let size = WireframeSphereParameters.vertexDot * (0.7 + 0.6 * CGFloat(fade))
+            let point = projectedPoint(vertex, center: center, scale: scale)
+            let rect = CGRect(
+                x: point.x - size / 2,
+                y: point.y - size / 2,
+                width: size,
+                height: size
+            )
+
+            context.fill(Path(ellipseIn: rect), with: .color(edgeColor(fade: fade).opacity(alpha)))
+        }
+    }
+
+    private func projectedPoint(_ vertex: Vector3, center: CGPoint, scale: CGFloat) -> CGPoint {
+        CGPoint(
+            x: center.x + CGFloat(vertex.x) * scale,
+            y: center.y - CGFloat(vertex.y) * scale
+        )
+    }
+
+    private func edgeColor(fade: Double) -> Color {
+        let boundedFade = min(max(fade, 0), 1)
+        return Color(
+            red: palette.dotLow.red * (1 - boundedFade) + palette.dotHigh.red * boundedFade,
+            green: palette.dotLow.green * (1 - boundedFade) + palette.dotHigh.green * boundedFade,
+            blue: palette.dotLow.blue * (1 - boundedFade) + palette.dotHigh.blue * boundedFade
+        )
+    }
+
+    private func smoothstep(_ value: Double) -> Double {
+        let boundedValue = min(max(value, 0), 1)
+        return boundedValue * boundedValue * (3 - 2 * boundedValue)
     }
 }
 
-private struct SpherePoint: Sendable {
+private enum WireframeSphereParameters {
+    static let meshSubdivision = 2
+    static let lineWidth: CGFloat = 1.3
+    static let vertexDot: CGFloat = 5.2
+    static let bpm: Double = 127
+    static let beatsPerAxisChange = 5
+    static let pulseStepRadians = 23 * Double.pi / 180
+    static let pulseDuration: TimeInterval = 0.235
+    static let verticalPosition: CGFloat = 0.445
+    static let scale: CGFloat = 0.97
+}
+
+private struct Vector3: Sendable {
     let x: Double
     let y: Double
     let z: Double
-    let phase: Double
 
-    static func make(count: Int) -> [SpherePoint] {
-        let phi = Double.pi * (sqrt(5) - 1)
-        return (0..<count).map { index in
-            let y = 1 - (Double(index) / Double(count - 1)) * 2
-            let radius = sqrt(1 - y * y)
-            let theta = phi * Double(index)
-            return SpherePoint(
-                x: cos(theta) * radius,
-                y: y,
-                z: sin(theta) * radius,
-                phase: seededPhase(index: index)
-            )
+    var normalized: Vector3 {
+        let length = sqrt(x * x + y * y + z * z)
+        guard length > 0 else {
+            return Vector3(x: 0, y: 1, z: 0)
         }
+
+        return Vector3(x: x / length, y: y / length, z: z / length)
     }
 
-    private static func seededPhase(index: Int) -> Double {
-        let value = sin(Double(index * 12_989 + 91_337)) * 43_758.5453
-        return (value - floor(value)) * Double.pi * 2
+    static func + (lhs: Vector3, rhs: Vector3) -> Vector3 {
+        Vector3(x: lhs.x + rhs.x, y: lhs.y + rhs.y, z: lhs.z + rhs.z)
+    }
+}
+
+private struct Matrix3: Sendable {
+    let values: [Double]
+
+    static let identity = Matrix3(values: [
+        1, 0, 0,
+        0, 1, 0,
+        0, 0, 1
+    ])
+
+    static func axisAngle(axis: Vector3, angle: Double) -> Matrix3 {
+        let k = axis.normalized
+        let c = cos(angle)
+        let s = sin(angle)
+        let oneMinusC = 1 - c
+
+        return Matrix3(values: [
+            c + k.x * k.x * oneMinusC,
+            k.x * k.y * oneMinusC + k.z * s,
+            k.x * k.z * oneMinusC - k.y * s,
+            k.y * k.x * oneMinusC - k.z * s,
+            c + k.y * k.y * oneMinusC,
+            k.y * k.z * oneMinusC + k.x * s,
+            k.z * k.x * oneMinusC + k.y * s,
+            k.z * k.y * oneMinusC - k.x * s,
+            c + k.z * k.z * oneMinusC
+        ])
+    }
+
+    func applying(to vector: Vector3) -> Vector3 {
+        Vector3(
+            x: values[0] * vector.x + values[1] * vector.y + values[2] * vector.z,
+            y: values[3] * vector.x + values[4] * vector.y + values[5] * vector.z,
+            z: values[6] * vector.x + values[7] * vector.y + values[8] * vector.z
+        )
+    }
+
+    func multiplied(by other: Matrix3) -> Matrix3 {
+        var output = Array(repeating: 0.0, count: 9)
+        for row in 0..<3 {
+            for column in 0..<3 {
+                output[row * 3 + column] =
+                    values[row * 3] * other.values[column] +
+                    values[row * 3 + 1] * other.values[3 + column] +
+                    values[row * 3 + 2] * other.values[6 + column]
+            }
+        }
+
+        return Matrix3(values: output)
+    }
+}
+
+private struct IcosphereEdge: Hashable, Sendable {
+    let start: Int
+    let end: Int
+
+    init(_ first: Int, _ second: Int) {
+        start = min(first, second)
+        end = max(first, second)
+    }
+}
+
+private struct IcosphereMesh: Sendable {
+    let vertices: [Vector3]
+    let edges: [IcosphereEdge]
+
+    static func make(subdivision: Int) -> IcosphereMesh {
+        let t = (1 + sqrt(5)) / 2
+        var vertices = [
+            Vector3(x: -1, y: t, z: 0), Vector3(x: 1, y: t, z: 0),
+            Vector3(x: -1, y: -t, z: 0), Vector3(x: 1, y: -t, z: 0),
+            Vector3(x: 0, y: -1, z: t), Vector3(x: 0, y: 1, z: t),
+            Vector3(x: 0, y: -1, z: -t), Vector3(x: 0, y: 1, z: -t),
+            Vector3(x: t, y: 0, z: -1), Vector3(x: t, y: 0, z: 1),
+            Vector3(x: -t, y: 0, z: -1), Vector3(x: -t, y: 0, z: 1)
+        ].map(\.normalized)
+        var faces = [
+            [0, 11, 5], [0, 5, 1], [0, 1, 7], [0, 7, 10], [0, 10, 11],
+            [1, 5, 9], [5, 11, 4], [11, 10, 2], [10, 7, 6], [7, 1, 8],
+            [3, 9, 4], [3, 4, 2], [3, 2, 6], [3, 6, 8], [3, 8, 9],
+            [4, 9, 5], [2, 4, 11], [6, 2, 10], [8, 6, 7], [9, 8, 1]
+        ]
+
+        for _ in 0..<max(0, subdivision) {
+            var midpointCache: [IcosphereEdge: Int] = [:]
+
+            func midpoint(_ first: Int, _ second: Int) -> Int {
+                let edge = IcosphereEdge(first, second)
+                if let cachedIndex = midpointCache[edge] {
+                    return cachedIndex
+                }
+
+                vertices.append((vertices[first] + vertices[second]).normalized)
+                let index = vertices.count - 1
+                midpointCache[edge] = index
+                return index
+            }
+
+            var nextFaces: [[Int]] = []
+            nextFaces.reserveCapacity(faces.count * 4)
+
+            for face in faces {
+                let a = face[0]
+                let b = face[1]
+                let c = face[2]
+                let ab = midpoint(a, b)
+                let bc = midpoint(b, c)
+                let ca = midpoint(c, a)
+                nextFaces.append([a, ab, ca])
+                nextFaces.append([b, bc, ab])
+                nextFaces.append([c, ca, bc])
+                nextFaces.append([ab, bc, ca])
+            }
+
+            faces = nextFaces
+        }
+
+        let edges = Set(faces.flatMap { face in
+            [
+                IcosphereEdge(face[0], face[1]),
+                IcosphereEdge(face[1], face[2]),
+                IcosphereEdge(face[2], face[0])
+            ]
+        }).sorted {
+            if $0.start == $1.start {
+                return $0.end < $1.end
+            }
+
+            return $0.start < $1.start
+        }
+
+        return IcosphereMesh(vertices: vertices, edges: edges)
+    }
+}
+
+private struct WireframePulseMotionState {
+    private var committed = Matrix3.identity
+    private var axis = Vector3(x: 0.18, y: 0.91, z: 0.37).normalized
+    private var beatCount = 0
+    private var nextBeatReferenceTime: TimeInterval?
+    private var activePulse: WireframePulse?
+    private var isPlaying = false
+
+    var displayMatrix: Matrix3 {
+        guard let activePulse else {
+            return committed
+        }
+
+        return Matrix3.axisAngle(
+            axis: activePulse.axis,
+            angle: activePulse.currentAngle
+        ).multiplied(by: committed)
+    }
+
+    mutating func initialize(isPlaying: Bool, now: TimeInterval) {
+        guard nextBeatReferenceTime == nil else { return }
+
+        self.isPlaying = isPlaying
+        nextBeatReferenceTime = now
+    }
+
+    mutating func setPlaying(_ isPlaying: Bool, now: TimeInterval) {
+        guard self.isPlaying != isPlaying else { return }
+
+        if !isPlaying, let activePulse {
+            committed = Matrix3.axisAngle(
+                axis: activePulse.axis,
+                angle: activePulse.currentAngle
+            ).multiplied(by: committed)
+            self.activePulse = nil
+        }
+
+        self.isPlaying = isPlaying
+        nextBeatReferenceTime = now
+    }
+
+    mutating func advance(to now: TimeInterval) {
+        guard isPlaying else { return }
+
+        let beatPeriod = 60 / WireframeSphereParameters.bpm
+        var nextBeat = nextBeatReferenceTime ?? now
+
+        while now >= nextBeat {
+            if let activePulse {
+                committed = Matrix3.axisAngle(
+                    axis: activePulse.axis,
+                    angle: WireframeSphereParameters.pulseStepRadians
+                ).multiplied(by: committed)
+                self.activePulse = nil
+            }
+
+            if beatCount % WireframeSphereParameters.beatsPerAxisChange == 0 {
+                axis = deterministicAxis(seed: beatCount / WireframeSphereParameters.beatsPerAxisChange)
+            }
+
+            activePulse = WireframePulse(axis: axis, startReferenceTime: nextBeat, now: now)
+            beatCount += 1
+            nextBeat += beatPeriod
+        }
+
+        if var activePulse {
+            activePulse.update(now: now)
+            if activePulse.progress >= 1 {
+                committed = Matrix3.axisAngle(
+                    axis: activePulse.axis,
+                    angle: WireframeSphereParameters.pulseStepRadians
+                ).multiplied(by: committed)
+                self.activePulse = nil
+            } else {
+                self.activePulse = activePulse
+            }
+        }
+
+        nextBeatReferenceTime = nextBeat
+    }
+
+    private func deterministicAxis(seed: Int) -> Vector3 {
+        let u = seededUnit(seed: seed * 2) * 2 - 1
+        let theta = seededUnit(seed: seed * 2 + 1) * Double.pi * 2
+        let radius = sqrt(max(0, 1 - u * u))
+
+        return Vector3(
+            x: radius * cos(theta),
+            y: u,
+            z: radius * sin(theta)
+        ).normalized
+    }
+
+    private func seededUnit(seed: Int) -> Double {
+        let value = sin(Double(seed * 12_989 + 91_337)) * 43_758.5453
+        return value - floor(value)
+    }
+}
+
+private struct WireframePulse {
+    let axis: Vector3
+    let startReferenceTime: TimeInterval
+    var progress: Double
+
+    var currentAngle: Double {
+        let ease = 1 - pow(1 - min(max(progress, 0), 1), 5)
+        return ease * WireframeSphereParameters.pulseStepRadians
+    }
+
+    init(axis: Vector3, startReferenceTime: TimeInterval, now: TimeInterval) {
+        self.axis = axis
+        self.startReferenceTime = startReferenceTime
+        progress = min(max((now - startReferenceTime) / WireframeSphereParameters.pulseDuration, 0), 1)
+    }
+
+    mutating func update(now: TimeInterval) {
+        progress = min(max((now - startReferenceTime) / WireframeSphereParameters.pulseDuration, 0), 1)
     }
 }
 

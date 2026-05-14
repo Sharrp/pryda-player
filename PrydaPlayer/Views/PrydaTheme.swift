@@ -58,74 +58,8 @@ enum PrydaMotion {
     static let playerStateDuration = 0.23
     static let playerState = Animation.easeInOut(duration: playerStateDuration)
 
-    static func playerStateProgress(elapsed: Double) -> Double {
-        let t = min(max(elapsed / playerStateDuration, 0), 1)
-        if t < 0.5 {
-            return 2 * t * t
-        }
-
-        return 1 - pow(-2 * t + 2, 2) / 2
-    }
-
     static func smooth(duration: Double) -> Animation {
         .easeInOut(duration: duration)
-    }
-}
-
-struct PrydaRotationalMotionState {
-    var accumulatedTime: TimeInterval = 0
-    var lastSampleReferenceTime: TimeInterval?
-    var transitionStartReferenceTime: TimeInterval?
-    var transitionFromVelocity: Double = 0
-    var transitionToVelocity: Double = 0
-    var settledVelocity: Double = 0
-
-    mutating func initialize(isPlaying: Bool, now: TimeInterval) {
-        let velocity = isPlaying ? 1.0 : 0.0
-        accumulatedTime = 0
-        lastSampleReferenceTime = now
-        transitionStartReferenceTime = nil
-        transitionFromVelocity = velocity
-        transitionToVelocity = velocity
-        settledVelocity = velocity
-    }
-
-    mutating func setPlaying(_ isPlaying: Bool, now: TimeInterval) {
-        advance(to: now)
-        let currentVelocity = velocity(at: now)
-        transitionStartReferenceTime = now
-        transitionFromVelocity = currentVelocity
-        transitionToVelocity = isPlaying ? 1.0 : 0.0
-        settledVelocity = transitionToVelocity
-    }
-
-    mutating func advance(to now: TimeInterval) {
-        guard let lastSampleReferenceTime else {
-            self.lastSampleReferenceTime = now
-            return
-        }
-
-        let delta = max(0, now - lastSampleReferenceTime)
-        let startVelocity = velocity(at: lastSampleReferenceTime)
-        let endVelocity = velocity(at: now)
-        accumulatedTime += delta * ((startVelocity + endVelocity) * 0.5)
-        self.lastSampleReferenceTime = now
-
-        if let transitionStartReferenceTime,
-           now - transitionStartReferenceTime >= PrydaMotion.playerStateDuration {
-            self.transitionStartReferenceTime = nil
-            transitionFromVelocity = settledVelocity
-            transitionToVelocity = settledVelocity
-        }
-    }
-
-    func velocity(at now: TimeInterval) -> Double {
-        guard let transitionStartReferenceTime else {
-            return settledVelocity
-        }
-
-        let progress = PrydaMotion.playerStateProgress(elapsed: now - transitionStartReferenceTime)
-        return transitionFromVelocity + (transitionToVelocity - transitionFromVelocity) * progress
     }
 }
 

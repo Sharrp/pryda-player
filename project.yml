@@ -29,6 +29,10 @@ targets:
         UIBackgroundModes:
           - audio
         UILaunchScreen: {}
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+        UISupportedInterfaceOrientations~ipad:
+          - UIInterfaceOrientationPortrait
     entitlements:
       path: PrydaPlayer/PrydaPlayer.entitlements
     settings:
