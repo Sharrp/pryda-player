@@ -1,0 +1,551 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Pryda Player — Histogram Options</title>
+<style>
+  :root {
+    --bg: #06070a;
+    --ink: #f5f1e6;
+    --ink-dim: rgba(245, 241, 230, 0.55);
+    --tint:        207, 234, 255;   /* palette.accent */
+    --tint-rich:   126, 192, 255;   /* palette.accentSecondary */
+    --tint-halo:    70, 130, 219;   /* palette.halo */
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    background: #e8e6df;
+    color: #1a1a1a;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .page { padding: 32px 24px 64px; }
+  .header { display: flex; flex-direction: column; align-items: center; margin-bottom: 28px; }
+  h1 {
+    font-size: 13px;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    color: #555;
+    font-weight: 600;
+    margin: 0 0 8px;
+  }
+  .sub {
+    color: #777; font-size: 13px;
+    max-width: 760px; margin: 0; text-align: center; line-height: 1.5;
+  }
+
+  .row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 18px;
+    max-width: 740px;
+    margin: 0 auto 44px;
+  }
+  .row-title {
+    grid-column: 1 / -1;
+    display: flex; align-items: baseline; justify-content: space-between;
+    margin: 0 8px 12px;
+  }
+  .row-title .name {
+    font-size: 18px; font-weight: 700; color: #111;
+    letter-spacing: -0.01em;
+  }
+  .row-title .desc {
+    font-size: 12px; color: #777; max-width: 60%; text-align: right;
+  }
+  .col-cap {
+    text-align: center; font-size: 10px;
+    letter-spacing: 0.3em; text-transform: uppercase;
+    color: #999; font-weight: 600;
+    margin-top: 8px;
+  }
+
+  .phone {
+    width: 100%;
+    max-width: 360px;
+    aspect-ratio: 390 / 844;
+    border-radius: 44px;
+    background: var(--bg);
+    overflow: hidden;
+    position: relative;
+    box-shadow:
+      0 0 0 1px rgba(0,0,0,0.08),
+      0 30px 60px -30px rgba(0,0,0,0.35),
+      0 0 0 8px #1d1f25 inset;
+    margin: 0 auto;
+  }
+  .phone::before {
+    content: "";
+    position: absolute; top: 12px; left: 50%;
+    transform: translateX(-50%);
+    width: 108px; height: 30px;
+    border-radius: 20px; background: #000; z-index: 50;
+  }
+
+  .sphere-wrap {
+    position: absolute; inset: 0; overflow: hidden;
+    transition: opacity 240ms ease;
+  }
+  .sphere-wrap canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .sphere-bg {
+    position: absolute; inset: 0;
+    background:
+      radial-gradient(70% 50% at 50% 45%, rgba(var(--tint-halo), 0.32), transparent 65%),
+      radial-gradient(60% 50% at 50% 100%, rgba(8,12,30,0.6), transparent 70%),
+      #06070a;
+  }
+  .phone.scrubbing .sphere-wrap { opacity: 0.4; }
+
+  .screen {
+    position: absolute;
+    inset: 0;
+    color: var(--ink);
+    display: flex;
+    flex-direction: column;
+    padding: 56px 20px 22px;
+  }
+  .topbar {
+    text-align: center;
+    color: var(--ink-dim);
+    font-size: 10px;
+    letter-spacing: 0.32em;
+    text-transform: uppercase;
+    z-index: 10;
+    font-weight: 600;
+  }
+  .title-block {
+    z-index: 10;
+    margin-top: 20px;
+  }
+  .source {
+    color: var(--ink-dim);
+    font-size: 10px; letter-spacing: 0.3em;
+    text-transform: uppercase; margin-bottom: 8px;
+  }
+  .title {
+    font-size: 28px; line-height: 1;
+    font-weight: 700; letter-spacing: -0.02em;
+  }
+  .spacer { flex: 1; }
+
+  /* histo band — matching screenshot proportions
+     placeholder: 72px idle / 96px scrub. Tell me real numbers and I'll adjust. */
+  .seek {
+    position: relative;
+    margin: 0 -20px 4px;
+    height: 100px;
+    z-index: 10;
+    transition: height 220ms ease;
+  }
+  .seek.scrubbing { height: 130px; }
+
+  .histo {
+    position: absolute;
+    left: 20px; right: 20px;
+    bottom: 22px;
+    height: 72px;
+    overflow: hidden;
+    transition: height 220ms ease, opacity 220ms ease;
+  }
+  .seek.scrubbing .histo {
+    height: 96px;
+  }
+
+  .strip {
+    position: absolute;
+    inset: 0;
+  }
+
+  .times {
+    position: absolute;
+    left: 20px; right: 20px;
+    bottom: 2px;
+    display: flex;
+    justify-content: space-between;
+    font-size: 11px;
+    color: var(--ink-dim);
+    font-variant-numeric: tabular-nums;
+    z-index: 11;
+    transition: opacity 200ms ease;
+  }
+  .seek.scrubbing .times { opacity: 0; }
+
+  .playhead {
+    position: absolute;
+    bottom: 22px;
+    height: 72px;
+    width: 1px;
+    background: rgba(var(--tint), 0.55);
+    transform: translateX(-50%);
+    pointer-events: none;
+    transition: height 220ms ease, width 200ms ease, background 200ms ease, box-shadow 200ms ease;
+  }
+  .seek.scrubbing .playhead {
+    width: 1.5px;
+    height: 96px;
+    background: rgba(var(--tint), 1);
+    box-shadow: 0 0 14px rgba(var(--tint-rich), 0.55);
+  }
+
+  .pos {
+    position: absolute;
+    bottom: 100%;
+    left: 0;
+    transform: translate(-50%, -6px);
+    font-size: 18px;
+    font-weight: 600;
+    color: rgba(var(--tint-rich), 1);   /* palette.accentSecondary */
+    letter-spacing: -0.01em;
+    font-variant-numeric: tabular-nums;
+    font-family: ui-monospace, "SF Mono", Menlo, monospace;
+    opacity: 0;
+    white-space: nowrap;
+    transition: opacity 200ms ease;
+  }
+  .seek.scrubbing .pos { opacity: 1; }
+
+  .controls {
+    z-index: 10;
+    display: grid;
+    grid-template-columns: 1fr 1fr auto 1fr 1fr;
+    align-items: center;
+    gap: 4px;
+    padding: 4px 4px;
+  }
+  .ctl {
+    border: 0; background: transparent;
+    color: var(--ink);
+    height: 48px;
+    border-radius: 14px;
+    display: grid; place-items: center;
+  }
+  .ctl svg { width: 22px; height: 22px; stroke: currentColor; stroke-width: 1.8; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+  .ctl.muted { color: var(--ink-dim); }
+  .ctl.muted svg { width: 18px; height: 18px; }
+  .ctl.play svg { width: 32px; height: 32px; stroke-width: 0; fill: currentColor; }
+
+  /* ---- A: Chunky — soft glow, not saturated ---- */
+  .v-chunky .bar {
+    position: absolute; bottom: 0;
+    background: rgba(180, 215, 255, 0.16);
+    border-radius: 1px;
+  }
+  .v-chunky .bar.past { background: rgba(180, 215, 255, 0.36); }
+  .scrubbing .v-chunky .bar       { background: rgba(180, 215, 255, 0.32); }
+  .scrubbing .v-chunky .bar.past  { background: rgba(210, 232, 255, 0.78); }
+
+  /* ---- D: Dots — uniform, no top fade ---- */
+  .v-dots .dot {
+    position: absolute;
+    width: 2px; height: 2px;
+    border-radius: 50%;
+    background: rgba(180, 215, 255, 0.40);
+  }
+  .v-dots .dot.past { background: rgba(210, 232, 255, 0.78); }
+  .scrubbing .v-dots .dot       { background: rgba(180, 215, 255, 0.55); }
+  .scrubbing .v-dots .dot.past  { background: rgba(225, 240, 255, 0.95); }
+</style>
+</head>
+<body>
+<div class="page">
+  <div class="header">
+    <h1>Pryda Player — Histogram Options</h1>
+    <p class="sub">Three options × idle/scrub. Scrub = same visual density at <b>3× the resolution</b> (more bars/dots), not fatter bars. Higher variance on Chunky for drop-spotting. Histogram height = <code>72px</code> idle (placeholder — adjust to taste).</p>
+  </div>
+
+  <div id="rows"></div>
+</div>
+
+<script>
+const TOTAL = 406;
+const P_IDLE = 134;
+const P_SCRUB = 218;
+const ZOOM = 3;
+
+/* envelope with sharper, less periodic shape — emphasises drops/dynamics */
+function envelope(x) {
+  // intro
+  if (x < 0.05) return 0.18 + x * 5;
+  // verse-y, mid-energy
+  if (x < 0.20) return 0.42 + Math.sin((x - 0.05) * 14) * 0.08;
+  // build
+  if (x < 0.28) return 0.45 + (x - 0.20) * 4.2;
+  // drop 1 — high sustained
+  if (x < 0.46) return 0.90 + Math.sin((x - 0.28) * 22) * 0.08;
+  // breakdown
+  if (x < 0.56) return Math.max(0.18, 0.90 - (x - 0.46) * 7);
+  // build 2
+  if (x < 0.62) return 0.22 + (x - 0.56) * 11;
+  // drop 2 — even higher / chaotic
+  if (x < 0.86) return 0.92 + Math.sin((x - 0.62) * 19) * 0.07;
+  // outro
+  return Math.max(0.10, 0.92 - (x - 0.86) * 5);
+}
+
+function rng(seedStart) { let s = seedStart; return () => { s = (s*9301 + 49297) % 233280; return s/233280; }; }
+
+/* high-variance sampler so individual peaks pop (drop-spotting) */
+function rmsPeak(n, jitter = 0.55) {
+  const r = rng(11);
+  const out = [];
+  for (let i = 0; i < n; i++) {
+    const x = i / n;
+    const base = envelope(x);
+    // bipolar jitter for peak: occasional tall spikes
+    const peakKick = (r() < 0.07 ? 0.25 : 0) * (base > 0.5 ? 1 : 0.3);
+    const peak = Math.max(0.06, Math.min(1, base * (0.7 + r() * jitter) + peakKick));
+    const rms  = Math.max(0.04, Math.min(0.92, base * (0.75 + r() * (jitter * 0.6))));
+    out.push({ rms, peak: Math.max(rms + 0.02, peak) });
+  }
+  return out;
+}
+function fmt(s) { s = Math.max(0, Math.floor(s)); const m = Math.floor(s/60), r = s%60; return m + ':' + String(r).padStart(2,'0'); }
+function fmtNeg(remain) { return '-' + fmt(remain); }
+
+const VARIANTS = [
+  {
+    key: 'chunky',
+    class: 'v-chunky',
+    name: 'A · Chunky',
+    desc: 'High variance to highlight drops. Scrub = same bar width, 3× more bars.',
+    idleBars: 42,
+    scrubBarScale: 1,
+    render: renderChunky
+  },
+  {
+    key: 'chunky-thin',
+    class: 'v-chunky',
+    name: 'A2 · Chunky, thinner scrub',
+    desc: 'Same as A, but in scrub mode each bar is slightly thinner — breathing room around the playhead.',
+    idleBars: 42,
+    scrubBarScale: 0.62,
+    render: renderChunky
+  },
+  {
+    key: 'dots',
+    class: 'v-dots',
+    name: 'D · Dots',
+    desc: 'Dot columns. Scrub = same dot size, 3× more columns.',
+    idleCols: 80,
+    scrubColMult: 3,
+    render: renderDots
+  },
+  {
+    key: 'dots-sparse',
+    class: 'v-dots',
+    name: 'D2 · Dots, sparser scrub',
+    desc: 'Same as D, but scrub spreads columns a touch — less dense under the finger.',
+    idleCols: 80,
+    scrubColMult: 2.1,
+    render: renderDots
+  }
+];
+
+const rowsEl = document.getElementById('rows');
+VARIANTS.forEach(v => rowsEl.appendChild(buildRow(v)));
+
+function buildRow(v) {
+  const row = document.createElement('div');
+  row.className = 'row';
+  row.innerHTML = `
+    <div class="row-title">
+      <span class="name">${v.name}</span>
+      <span class="desc">${v.desc}</span>
+    </div>
+    <div>
+      ${phoneMarkup(v, false)}
+      <div class="col-cap">Idle</div>
+    </div>
+    <div>
+      ${phoneMarkup(v, true)}
+      <div class="col-cap">Scrubbing · 3× resolution</div>
+    </div>
+  `;
+  requestAnimationFrame(() => {
+    row.querySelectorAll('.phone').forEach(phone => {
+      const scrub = phone.dataset.scrub === 'true';
+      v.render(phone, scrub, v);
+      initSphere(phone.querySelector('canvas.sphere'));
+    });
+  });
+  return row;
+}
+
+function phoneMarkup(v, isScrub) {
+  return `
+    <div class="phone ${isScrub ? 'scrubbing' : ''}" data-scrub="${isScrub}">
+      <div class="sphere-wrap"><div class="sphere-bg"></div><canvas class="sphere"></canvas></div>
+      <div class="screen">
+        <div class="topbar">Tracks</div>
+        <div class="title-block">
+          <div class="source">Eric Prydz · ER27 / 7</div>
+          <div class="title">Coachella<br/>2024 ID</div>
+        </div>
+        <div class="spacer"></div>
+        <div class="seek ${isScrub ? 'scrubbing' : ''}">
+          <div class="histo ${v.class}"><div class="strip"></div></div>
+          <div class="playhead"><div class="pos">${fmt(isScrub ? P_SCRUB : P_IDLE)}</div></div>
+          <div class="times"><span>${fmt(isScrub ? P_SCRUB : P_IDLE)}</span><span>${fmtNeg(TOTAL - (isScrub ? P_SCRUB : P_IDLE))}</span></div>
+        </div>
+        <div class="controls">
+          <button class="ctl muted"><svg viewBox="0 0 24 24"><circle cx="6" cy="6" r="2"/><circle cx="18" cy="18" r="2"/><path d="M4 14a8 8 0 0 1 14-6"/><path d="M20 10a8 8 0 0 1-14 6"/></svg></button>
+          <button class="ctl"><svg viewBox="0 0 24 24"><path d="M19 5 9 12l10 7z"/><path d="M5 5v14"/></svg></button>
+          <button class="ctl play"><svg viewBox="0 0 24 24"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg></button>
+          <button class="ctl"><svg viewBox="0 0 24 24"><path d="m5 5 10 7-10 7z"/><path d="M19 5v14"/></svg></button>
+          <button class="ctl muted"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg></button>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+/* ============================================================
+   shared scrub layout helpers
+
+   The Swift impl shifts the strip so the bar under the finger
+   stays put. We mimic that, but instead of scaleX(3) (fatter bars)
+   we widen the strip to 3× the histo width and draw 3× more bars.
+   ============================================================ */
+function applyScrubLayout(strip, p, W) {
+  // strip is W * ZOOM wide; we want the bar at p/TOTAL to end up at finger position
+  const fingerX = (p / TOTAL) * W;
+  const stripX = (p / TOTAL) * W * ZOOM;
+  const offset = fingerX - stripX; // = fingerX * (1 - ZOOM)
+  strip.style.width = (W * ZOOM) + 'px';
+  strip.style.left = offset + 'px';
+  strip.style.right = 'auto';
+}
+function placePlayhead(phone, p) {
+  const histo = phone.querySelector('.histo');
+  const playEl = phone.querySelector('.playhead');
+  const W = histo.clientWidth;
+  const fingerX = (p / TOTAL) * W;
+  playEl.style.left = (histo.offsetLeft + fingerX) + 'px';
+}
+
+/* ============================================================ */
+function renderChunky(phone, scrub, cfg) {
+  const strip = phone.querySelector('.strip');
+  const histo = phone.querySelector('.histo');
+  const p = scrub ? P_SCRUB : P_IDLE;
+  requestAnimationFrame(() => {
+    const W = histo.clientWidth;
+    const N = scrub ? cfg.idleBars * ZOOM : cfg.idleBars;
+    const stripW = scrub ? W * ZOOM : W;
+
+    const data = rmsPeak(N, 0.55);
+    strip.innerHTML = '';
+    // slot = stripW / N; bw = slot * scale, rest is gap
+    const slot = stripW / N;
+    const scale = scrub ? (cfg.scrubBarScale ?? 1) : 1;
+    const idleBw = (W / cfg.idleBars) * 0.66;   // chunky default ~66% slot fill
+    const bw = Math.max(1.5, scrub ? slot * scale * 0.66 : idleBw);
+    const head = Math.floor((p / TOTAL) * N);
+    for (let i = 0; i < N; i++) {
+      const b = document.createElement('div');
+      b.className = 'bar' + (i < head ? ' past' : '');
+      b.style.left = (i * slot + (slot - bw) / 2) + 'px';
+      b.style.width = bw + 'px';
+      b.style.height = (data[i].peak * 100) + '%';
+      strip.appendChild(b);
+    }
+    if (scrub) applyScrubLayout(strip, p, W);
+    placePlayhead(phone, p);
+  });
+}
+
+function renderDots(phone, scrub, cfg) {
+  const strip = phone.querySelector('.strip');
+  const histo = phone.querySelector('.histo');
+  const p = scrub ? P_SCRUB : P_IDLE;
+  requestAnimationFrame(() => {
+    const W = histo.clientWidth;
+    const H = histo.clientHeight;
+    const mult = cfg.scrubColMult ?? ZOOM;
+    const N = scrub ? Math.round(cfg.idleCols * mult) : cfg.idleCols;
+    const stripW = scrub ? W * ZOOM : W;
+
+    const data = rmsPeak(N, 0.5);
+    strip.innerHTML = '';
+    const head = Math.floor((p / TOTAL) * N);
+    // dot grid: bottom row at y=2, step 4px upward
+    const dotStep = 4;
+    const maxRows = Math.floor((H - 4) / dotStep);
+    for (let i = 0; i < N; i++) {
+      const past = i < head;
+      const x = (i / (N - 1)) * (stripW - 4) + 2;
+      const rows = Math.max(1, Math.round(data[i].peak * maxRows));
+      for (let j = 0; j < rows; j++) {
+        const d = document.createElement('div');
+        d.className = 'dot' + (past ? ' past' : '');
+        d.style.left = x + 'px';
+        d.style.bottom = (j * dotStep + 2) + 'px';
+        // uniform opacity — every dot visible top to bottom
+        d.style.opacity = 1;
+        strip.appendChild(d);
+      }
+    }
+    if (scrub) applyScrubLayout(strip, p, W);
+    placePlayhead(phone, p);
+  });
+}
+
+/* ---------------- ambient sphere ---------------- */
+function fibonacciSphere(n) {
+  const pts = new Array(n);
+  const phi = Math.PI * (Math.sqrt(5) - 1);
+  for (let i = 0; i < n; i++) {
+    const y = 1 - (i / (n - 1)) * 2;
+    const r = Math.sqrt(1 - y*y);
+    const t = phi * i;
+    pts[i] = { x: Math.cos(t)*r, y, z: Math.sin(t)*r };
+  }
+  return pts;
+}
+function initSphere(canvas) {
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+  let W, H, scale;
+  function resize() {
+    const r = canvas.getBoundingClientRect();
+    if (!r.width) return;
+    canvas.width = r.width * devicePixelRatio;
+    canvas.height = r.height * devicePixelRatio;
+    W = canvas.width; H = canvas.height;
+    scale = Math.min(W, H) * 0.44;
+  }
+  resize();
+  new ResizeObserver(resize).observe(canvas);
+  const pts = fibonacciSphere(1400);
+  let yaw = Math.random() * Math.PI * 2;
+  const pitch = -0.16;
+  function frame() {
+    yaw += 0.0022;
+    const cy = Math.cos(yaw), sy = Math.sin(yaw);
+    const cp = Math.cos(pitch), sp = Math.sin(pitch);
+    ctx.clearRect(0,0,W,H);
+    const ox = W/2, oy = H*0.445;
+    for (let i=0; i<pts.length; i++) {
+      const pt = pts[i];
+      const x1 = pt.x*cy + pt.z*sy;
+      const z1 = -pt.x*sy + pt.z*cy;
+      const y2 = pt.y*cp - z1*sp;
+      const z2 = pt.y*sp + z1*cp;
+      const depth = (z2 + 1.4) / 2.4;
+      const front = z2 > -0.05;
+      const a = front ? 0.10 + depth*0.40 : 0.03;
+      ctx.fillStyle = `rgba(180, 215, 255, ${a})`;
+      const sz = (1.0 + depth*1.3) * devicePixelRatio;
+      const sx = ox + x1*scale;
+      const syp = oy + y2*scale;
+      ctx.fillRect(sx - sz/2, syp - sz/2, sz, sz);
+    }
+    requestAnimationFrame(frame);
+  }
+  frame();
+}
+</script>
+</body>
+</html>
