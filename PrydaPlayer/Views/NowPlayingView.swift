@@ -270,7 +270,6 @@ private struct HistogramSeekBand: View {
         VStack(spacing: 15) {
             GeometryReader { proxy in
                 let width = max(proxy.size.width, 1)
-                let barCount = 220
                 let displayedTime = activeScrubTime ?? currentTime
                 let progress = progress(for: displayedTime)
                 let playheadX = min(max(progress * width, 0), width)
@@ -280,7 +279,6 @@ private struct HistogramSeekBand: View {
                 ZStack(alignment: .bottomLeading) {
                     histogramLayer(
                         width: width,
-                        barCount: barCount,
                         progress: progress,
                         zoomScale: zoomScale,
                         histogramOffset: histogramOffset
@@ -288,7 +286,7 @@ private struct HistogramSeekBand: View {
 
                     Rectangle()
                         .fill(isScrubbing ? palette.accent : PrydaTheme.inkDim)
-                        .frame(width: isScrubbing ? 1.5 : 1, height: isScrubbing ? 88 : 78)
+                        .frame(width: isScrubbing ? 1.5 : 1, height: isScrubbing ? 88 : 68)
                         .shadow(color: palette.accent.opacity(isScrubbing ? 0.75 : 0), radius: 14)
                         .offset(x: playheadX)
                         .animation(isScrubbing ? nil : PrydaMotion.smooth(duration: 0.28), value: playheadX)
@@ -354,24 +352,26 @@ private struct HistogramSeekBand: View {
     @ViewBuilder
     private func histogramLayer(
         width: CGFloat,
-        barCount: Int,
         progress: Double,
         zoomScale: CGFloat,
         histogramOffset: CGFloat
     ) -> some View {
         switch histogramState {
         case .ready(let histogram):
-            HistogramBars(
+            let barCount = isScrubbing ? 168 : 80
+            let bandHeight: CGFloat = isScrubbing ? 78 : 58
+            let drawingWidth = width * zoomScale
+            HistogramDots(
                 progress: progress,
                 bars: histogram.displayBars(barCount: barCount),
                 isScrubbing: isScrubbing,
                 palette: palette,
-                totalWidth: width
+                drawingWidth: drawingWidth,
+                bandHeight: bandHeight
             )
-            .opacity(isScrubbing ? 1 : 0.55)
-            .frame(width: width, height: isScrubbing ? 78 : 58, alignment: .bottomLeading)
-            .scaleEffect(x: zoomScale, y: 1, anchor: .leading)
             .offset(x: histogramOffset)
+            .frame(width: width, height: bandHeight, alignment: .leading)
+            .clipped()
             .animation(PrydaMotion.smooth(duration: 0.28), value: isScrubbing)
         case .loading:
             HistogramStatusBand(message: "Loading histogram...", palette: palette)
@@ -403,52 +403,54 @@ private struct HistogramSeekBand: View {
     }
 }
 
-private struct HistogramBars: View {
+private struct HistogramDots: View {
     let progress: Double
     let bars: [RenderedHistogramBar]
     let isScrubbing: Bool
     let palette: PrydaPalette
-    let totalWidth: CGFloat
+    let drawingWidth: CGFloat
+    let bandHeight: CGFloat
 
-    private var barWidth: CGFloat {
-        let spacing: CGFloat = 1
-        let count = max(bars.count, 1)
-        let totalSpacing = CGFloat(count - 1) * spacing
-        return max((totalWidth - totalSpacing) / CGFloat(count), 0.5)
-    }
+    private static let dotSize: CGFloat = 2
+    private static let dotStep: CGFloat = 4
+    private static let bottomInset: CGFloat = 2
 
     var body: some View {
-        HStack(alignment: .bottom, spacing: 1) {
-            ForEach(Array(bars.enumerated()), id: \.offset) { index, bar in
-                let isPast = Double(index) / Double(max(bars.count - 1, 1)) < progress
-                let bodyColor = isPast ? palette.accent.opacity(0.48) : PrydaTheme.ink.opacity(0.22)
-                let spikeColor = isPast ? palette.accent : PrydaTheme.ink.opacity(0.42)
-                let spikeWidth = min(isScrubbing ? 1.4 : 1.1, barWidth)
+        Canvas { context, size in
+            let count = bars.count
+            guard count > 0 else { return }
 
-                let isDetailBar = index % 2 != 0
-                let barOpacity: Double = isDetailBar && !isScrubbing ? 0 : 1
+            let slot = size.width / CGFloat(count)
+            let usableHeight = max(size.height - Self.bottomInset - Self.dotSize, Self.dotStep)
+            let maxRows = max(1, Int(usableHeight / Self.dotStep) + 1)
+            let headIndex = Int((Double(count) * progress).rounded(.down))
 
-                ZStack(alignment: .bottom) {
-                    RoundedRectangle(cornerRadius: 0.8, style: .continuous)
-                        .fill(bodyColor)
-                        .frame(height: max(8, CGFloat(bar.body) * 56))
+            let dotLow = Color(red: palette.dotLow.red, green: palette.dotLow.green, blue: palette.dotLow.blue)
+            let dotHigh = Color(red: palette.dotHigh.red, green: palette.dotHigh.green, blue: palette.dotHigh.blue)
 
-                    Rectangle()
-                        .fill(spikeColor)
-                        .frame(width: spikeWidth)
-                        .frame(height: max(10, CGFloat(bar.spike) * 78))
-                        .shadow(
-                            color: isPast && isScrubbing && index > Int(progress * Double(bars.count)) - 5
-                                ? palette.accent.opacity(0.65)
-                                : .clear,
-                            radius: 6
-                        )
+            let futureColor: Color = isScrubbing ? dotLow.opacity(0.55) : dotLow.opacity(0.40)
+            let pastColor: Color = isScrubbing ? dotHigh.opacity(0.95) : palette.accent.opacity(0.75)
+
+            for index in 0..<count {
+                let centerX = (CGFloat(index) + 0.5) * slot
+                let intensity = max(0.05, min(1, Double(bars[index].spike)))
+                let rows = max(1, Int((Double(maxRows) * intensity).rounded()))
+                let isPast = index < headIndex
+                let color = isPast ? pastColor : futureColor
+
+                for row in 0..<rows {
+                    let originY = size.height - Self.bottomInset - Self.dotSize - CGFloat(row) * Self.dotStep
+                    let rect = CGRect(
+                        x: centerX - Self.dotSize / 2,
+                        y: originY,
+                        width: Self.dotSize,
+                        height: Self.dotSize
+                    )
+                    context.fill(Path(ellipseIn: rect), with: .color(color))
                 }
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
-                .opacity(barOpacity)
             }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+        .frame(width: drawingWidth, height: bandHeight)
     }
 }
 
