@@ -34,6 +34,35 @@
     display: grid; place-items: center;
     background: radial-gradient(80% 60% at 50% 30%, #14171c 0%, #0a0b0d 100%);
   }
+
+  /* on-page selector for approved options — vertical list on the side */
+  .variant-strip {
+    position: fixed; top: 50%; left: 24px;
+    transform: translateY(-50%);
+    z-index: 200;
+    display: flex; flex-direction: column; gap: 2px;
+    padding: 6px;
+    background: rgba(20, 24, 30, 0.72);
+    border: 1px solid rgba(255, 255, 255, 0.06);
+    border-radius: 14px;
+    backdrop-filter: blur(14px) saturate(140%);
+    -webkit-backdrop-filter: blur(14px) saturate(140%);
+    box-shadow: 0 10px 30px -12px rgba(0, 0, 0, 0.6);
+  }
+  .variant-chip {
+    appearance: none; border: 0; background: transparent;
+    color: rgba(245, 241, 230, 0.55);
+    font-size: 10.5px; letter-spacing: 0.14em;
+    padding: 10px 16px; border-radius: 9px;
+    cursor: pointer;
+    text-align: left; min-width: 132px;
+    transition: color 160ms ease, background 160ms ease;
+  }
+  .variant-chip:hover { color: rgba(245, 241, 230, 0.85); }
+  .variant-chip[data-on="1"] {
+    background: rgba(245, 241, 230, 0.10);
+    color: #f5f1e6;
+  }
   .phone {
     height: min(95vh, 844px);
     width: auto;

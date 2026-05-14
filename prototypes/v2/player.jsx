@@ -6,18 +6,29 @@ const TWEAK_DEFAULTS = /*EDITMODE-BEGIN*/{
   "track":      "holo",
   "sphereCy":   0.5,
   "sphereScale": 1.0,
-  "topology":   "icosphere",
-  "subdivision": 4,
-  "fibN":       3000,
-  "fibK":       6,
+  "variant":    "C",
   "bpm":        128,
   "beatsPerRev": 8,
   "beatsPerAxisChange": 8,
   "axisBlendBeats": 1.5,
+  "pulseStepDeg": 30,
+  "pulseDurMs": 140,
+  "ledSubdiv":  4,
   "poleSoftness": 2.4,
-  "edgeAlpha":  0.0,
-  "ledSize":    1.2
+  "ledSize":    1.2,
+  "meshSubdiv": 1,
+  "lineWidthPx": 1.0,
+  "vertexDotPx": 2.0
 }/*EDITMODE-END*/;
+
+// Approved presets — visible in the side selector. Each one represents a
+// concrete look the user wants to keep accessible. New approved options
+// can be added here so they're never lost.
+const VARIANTS = {
+  A: { label: 'A · Pole · Smooth',  style: 'pole',      motion: 'smooth' },
+  B: { label: 'B · Pole · Pulse',   style: 'pole',      motion: 'pulse'  },
+  C: { label: 'C · Wireframe',      style: 'wireframe', motion: 'pulse'  },
+};
 
 const TRACKS = {
   holo: {
@@ -127,8 +138,7 @@ const fmt = (s) => {
 };
 
 
-function Player() {
-  const [t, setTweak] = useTweaks(TWEAK_DEFAULTS);
+function Player({ t, setTweak }) {
   const track   = TRACKS[t.track]     || TRACKS.holo;
   const palette = PALETTES[t.palette] || PALETTES.holosphere;
 
@@ -164,17 +174,20 @@ function Player() {
         <Sphere palette={palette}
                 dim={dimSphere} scrubbing={scrubbing}
                 cy={t.sphereCy} scale={t.sphereScale}
-                topology={t.topology}
-                subdivision={t.subdivision}
-                fibN={t.fibN}
-                fibK={t.fibK}
+                style={(VARIANTS[t.variant] || VARIANTS.C).style}
+                motion={(VARIANTS[t.variant] || VARIANTS.C).motion}
                 bpm={t.bpm}
                 beatsPerRev={t.beatsPerRev}
                 beatsPerAxisChange={t.beatsPerAxisChange}
                 axisBlendBeats={t.axisBlendBeats}
+                pulseStepDeg={t.pulseStepDeg}
+                pulseDurMs={t.pulseDurMs}
+                ledSubdiv={t.ledSubdiv}
                 poleSoftness={t.poleSoftness}
-                edgeAlpha={t.edgeAlpha}
-                ledSize={t.ledSize} />
+                ledSize={t.ledSize}
+                meshSubdiv={t.meshSubdiv}
+                lineWidthPx={t.lineWidthPx}
+                vertexDotPx={t.vertexDotPx} />
       </div>
       <div className="vignette" aria-hidden />
 
@@ -217,6 +230,24 @@ function Player() {
       </div>
 
       <TweaksUI t={t} setTweak={setTweak} />
+    </div>
+  );
+}
+
+
+/* ───────────────────── VARIANT STRIP ───────────────────── */
+/* Floats above the phone, lets you flip between approved options. */
+
+function VariantStrip({ value, onChange }) {
+  return (
+    <div className="variant-strip" style={{ fontFamily: FONT.meta }}>
+      {Object.entries(VARIANTS).map(([k, v]) => (
+        <button key={k} type="button" className="variant-chip"
+                data-on={k === value ? '1' : '0'}
+                onClick={() => onChange(k)}>
+          {v.label}
+        </button>
+      ))}
     </div>
   );
 }
@@ -371,34 +402,27 @@ function TweaksUI({ t, setTweak }) {
                    ]}
                    onChange={(v) => setTweak('palette', v)} />
 
-      <TweakSection label="Sphere · Mesh" />
-      <TweakRadio label="Topology" value={t.topology}
-                  options={[
-                    { value: 'icosphere',    label: 'Icosphere' },
-                    { value: 'fibonacci-nn', label: 'Fib · NN' },
-                  ]}
-                  onChange={(v) => setTweak('topology', v)} />
-      {t.topology === 'icosphere' && (
-        <TweakSlider label="Subdivision" value={t.subdivision}
-                     min={1} max={5} step={1}
-                     onChange={(v) => setTweak('subdivision', v)} />
-      )}
-      {t.topology === 'fibonacci-nn' && (
-        <>
-          <TweakSlider label="Points" value={t.fibN}
-                       min={200} max={6000} step={100}
-                       onChange={(v) => setTweak('fibN', v)} />
-          <TweakSlider label="Neighbors (K)" value={t.fibK}
-                       min={3} max={9} step={1}
-                       onChange={(v) => setTweak('fibK', v)} />
-        </>
-      )}
-      <TweakSlider label="Edge alpha" value={t.edgeAlpha}
-                   min={0} max={1} step={0.01}
-                   onChange={(v) => setTweak('edgeAlpha', v)} />
+      <TweakSection label="Pole style (LED)" />
+      <TweakSlider label="LED subdivision" value={t.ledSubdiv}
+                   min={1} max={5} step={1}
+                   onChange={(v) => setTweak('ledSubdiv', v)} />
       <TweakSlider label="LED size" value={t.ledSize}
                    min={0.4} max={4} step={0.1}
                    onChange={(v) => setTweak('ledSize', v)} />
+      <TweakSlider label="Pole softness" value={t.poleSoftness}
+                   min={0.5} max={8} step={0.1}
+                   onChange={(v) => setTweak('poleSoftness', v)} />
+
+      <TweakSection label="Wireframe style" />
+      <TweakSlider label="Mesh subdivision" value={t.meshSubdiv}
+                   min={0} max={3} step={1}
+                   onChange={(v) => setTweak('meshSubdiv', v)} />
+      <TweakSlider label="Line width (px)" value={t.lineWidthPx}
+                   min={0.3} max={3} step={0.1}
+                   onChange={(v) => setTweak('lineWidthPx', v)} />
+      <TweakSlider label="Vertex dot (px)" value={t.vertexDotPx}
+                   min={0} max={6} step={0.2}
+                   onChange={(v) => setTweak('vertexDotPx', v)} />
 
       <TweakSection label="Sphere · Motion" />
       <TweakSlider label="BPM" value={t.bpm}
@@ -413,9 +437,12 @@ function TweaksUI({ t, setTweak }) {
       <TweakSlider label="Axis blend (beats)" value={t.axisBlendBeats}
                    min={0.25} max={8} step={0.25}
                    onChange={(v) => setTweak('axisBlendBeats', v)} />
-      <TweakSlider label="Pole softness" value={t.poleSoftness}
-                   min={0.5} max={8} step={0.1}
-                   onChange={(v) => setTweak('poleSoftness', v)} />
+      <TweakSlider label="Pulse step (°)" value={t.pulseStepDeg}
+                   min={5} max={180} step={1}
+                   onChange={(v) => setTweak('pulseStepDeg', v)} />
+      <TweakSlider label="Pulse duration (ms)" value={t.pulseDurMs}
+                   min={30} max={400} step={5}
+                   onChange={(v) => setTweak('pulseDurMs', v)} />
 
       <TweakSection label="Sphere · Layout" />
       <TweakSlider label="Vertical position" value={t.sphereCy}
@@ -429,5 +456,27 @@ function TweaksUI({ t, setTweak }) {
 }
 
 
+const LS_KEY = 'pryda-v2-variant';
+
+function App() {
+  const stored = (() => {
+    try { return localStorage.getItem(LS_KEY); } catch (e) { return null; }
+  })();
+  const initial = stored && VARIANTS[stored]
+    ? { ...TWEAK_DEFAULTS, variant: stored }
+    : TWEAK_DEFAULTS;
+  const [t, setTweak] = useTweaks(initial);
+  const changeVariant = (v) => {
+    setTweak('variant', v);
+    try { localStorage.setItem(LS_KEY, v); } catch (e) { /* ignore */ }
+  };
+  return (
+    <>
+      <VariantStrip value={t.variant} onChange={changeVariant} />
+      <Player t={t} setTweak={setTweak} />
+    </>
+  );
+}
+
 const root = ReactDOM.createRoot(document.getElementById('root'));
-root.render(<Player />);
+root.render(<App />);
