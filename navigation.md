@@ -64,6 +64,8 @@ Use this when you need to find something fast instead of pretending the folder t
   Track list and folder navigation entrypoint; child folders are selected from the track section header instead of a separate folder list.
 - `PrydaPlayer/Views/NowPlayingView.swift`
   Full player UI.
+- `PrydaPlayer/Views/SettingsView.swift`
+  Settings sheet. Currently owns the selected library folder path display and folder-picker entrypoint.
 - `PrydaPlayer/Views/MiniPlayerView.swift`
   Bottom mini player.
 - `PrydaPlayer/Views/Formatting.swift`
@@ -85,7 +87,7 @@ Use this when you need to find something fast instead of pretending the folder t
 - Filename parser changes:
   `PrydaPlayer/Models/AudioFile.swift` / parser model files, then `PrydaPlayerTests/FilenameParserTests.swift`.
 - Folder picking broken on device:
-  `FolderAccess.swift`, `ContentView.swift`, then check logs via `AppLogger`.
+  `FolderAccess.swift`, `ContentView.swift`, `SettingsView.swift`, then check logs via `AppLogger`.
 - Scan finds nothing / iCloud weirdness:
   `FileScanner.swift`.
 - Name formatting looks wrong:

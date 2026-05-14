@@ -6,6 +6,7 @@ struct ContentView: View {
     @State private var audioEngine = AudioEngine()
     @State private var histogramLibrary = HistogramLibrary()
     @State private var isPresentingFolderPicker = false
+    @State private var isPresentingSettings = false
     @State private var isPresentingNowPlaying = false
     @State private var nowPlayingDetent: PresentationDetent = .large
     @State private var didRestoreLaunchSession = false
@@ -36,8 +37,10 @@ struct ContentView: View {
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     if folderAccess.selectedFolderURL != nil {
-                        Button("Media Location") {
-                            isPresentingFolderPicker = true
+                        Button {
+                            isPresentingSettings = true
+                        } label: {
+                            Label("Settings", systemImage: "gearshape")
                         }
                     }
                 }
@@ -56,6 +59,9 @@ struct ContentView: View {
         }
         .sheet(isPresented: $isPresentingFolderPicker) {
             FolderPickerView(folderAccess: folderAccess)
+        }
+        .sheet(isPresented: $isPresentingSettings) {
+            SettingsView(folderAccess: folderAccess)
         }
         .sheet(isPresented: $isPresentingNowPlaying) {
             NowPlayingView(audioEngine: audioEngine, histogramLibrary: histogramLibrary)
