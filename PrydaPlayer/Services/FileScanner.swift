@@ -25,7 +25,8 @@ final class FileScanner {
         defer { isScanning = false }
 
         do {
-            let folder = try await scanFolder(at: folderURL, relativeTo: folderURL)
+            let manifest = ReleasedManifest.load(libraryRoot: folderURL)
+            let folder = try await scanFolder(at: folderURL, relativeTo: folderURL, manifest: manifest)
             rootFolder = folder
             cachedCoverArtURL = try await cacheCoverArtIfNeeded(in: folderURL)
             lastErrorMessage = nil
@@ -36,7 +37,7 @@ final class FileScanner {
         }
     }
 
-    private func scanFolder(at folderURL: URL, relativeTo rootURL: URL) async throws -> Folder {
+    private func scanFolder(at folderURL: URL, relativeTo rootURL: URL, manifest: ReleasedManifest) async throws -> Folder {
         try requestDownloadIfNeeded(for: folderURL)
 
         let keys: Set<URLResourceKey> = [
@@ -61,7 +62,7 @@ final class FileScanner {
         for url in contents {
             let values = try url.resourceValues(forKeys: keys)
             if values.isDirectory == true {
-                let scanned = try await scanFolder(at: url, relativeTo: rootURL)
+                let scanned = try await scanFolder(at: url, relativeTo: rootURL, manifest: manifest)
                 folders.append(scanned)
                 continue
             }
@@ -82,12 +83,15 @@ final class FileScanner {
             let pathComponents = url.pathComponents.map { $0.lowercased() }
             let isMix = pathComponents.contains("mixes") || (duration ?? 0) > 20 * 60
 
-            let file = AudioFile.make(
+            let scanned = AudioFile.make(
                 url: url,
                 parserPath: parserPath,
                 parentFolder: relativeParent,
                 duration: duration,
                 isMix: isMix
+            )
+            let file = scanned.setting(
+                isReleased: manifest.isReleased(artist: scanned.artistName, title: scanned.titleName)
             )
             files.append(file)
             AppLogger.fileScanner.debug("Discovered audio file: \(file.displayName, privacy: .public), mix: \(file.isMix, privacy: .public), duration: \(Int(duration ?? 0), privacy: .public)s")

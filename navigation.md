@@ -42,6 +42,10 @@ Use this when you need to find something fast instead of pretending the folder t
   Recursive folder tree model plus lookup helpers for playback and library-wide file traversal.
 - `PrydaPlayer/Models/TrackHistogram.swift`
   Histogram bucket model plus render-width downsampling for the seek UI.
+- `PrydaPlayer/Models/ReleasedManifest.swift`
+  Parses `released.txt` at the library root (`# Artist` headers + bare track titles) and matches against parsed artist/title.
+- `PrydaPlayer/Models/LibraryFilter.swift`
+  Library filter struct (currently a release toggle); extend here to add more filter dimensions.
 
 ## Services
 

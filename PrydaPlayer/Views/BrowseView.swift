@@ -5,17 +5,18 @@ struct BrowseView: View {
     let fileScanner: FileScanner
     let audioEngine: AudioEngine
     let histogramLibrary: HistogramLibrary
+    @Binding var releaseFilter: LibraryFilter.Release
     var onFirstPlaybackStarted: () -> Void = {}
 
     var body: some View {
         Group {
             if let rootFolder = fileScanner.rootFolder {
-                FolderDetailView(
+                LibraryListView(
                     folder: rootFolder,
                     artworkURL: fileScanner.cachedCoverArtURL,
                     audioEngine: audioEngine,
                     histogramLibrary: histogramLibrary,
-                    isRoot: true,
+                    releaseFilter: $releaseFilter,
                     onFirstPlaybackStarted: onFirstPlaybackStarted
                 )
                 .refreshable {
@@ -42,17 +43,24 @@ struct BrowseView: View {
     }
 }
 
-private struct FolderDetailView: View {
+private struct LibraryListView: View {
     let folder: Folder
     let artworkURL: URL?
     let audioEngine: AudioEngine
     let histogramLibrary: HistogramLibrary
-    let isRoot: Bool
+    @Binding var releaseFilter: LibraryFilter.Release
     let onFirstPlaybackStarted: () -> Void
-    @State private var selectedSubfolder: Folder?
+
+    private var filter: LibraryFilter {
+        LibraryFilter(release: releaseFilter)
+    }
+
+    private var visibleFiles: [AudioFile] {
+        filter.apply(to: folder.allSortedFiles)
+    }
 
     private var trackSections: [TrackSection] {
-        TrackSection.group(files: folder.sortedFiles)
+        TrackSection.group(files: visibleFiles)
     }
 
     var body: some View {
@@ -62,9 +70,9 @@ private struct FolderDetailView: View {
                     ContentUnavailableView(
                         "No tracks here",
                         systemImage: "music.note.list",
-                        description: Text(folder.sortedSubfolders.isEmpty
-                                          ? "This folder is empty. A bold artistic choice, but not very playable."
-                                          : "Open the folder menu to jump into a child folder with tracks.")
+                        description: Text(filter.isActive
+                                          ? "No tracks match the current filter. Try widening it."
+                                          : "This library is empty. A bold artistic choice, but not very playable.")
                     )
                     .foregroundStyle(PrydaTheme.inkDim)
                 }
@@ -79,7 +87,7 @@ private struct FolderDetailView: View {
                         Button {
                             Task {
                                 let shouldPresentNowPlaying = !audioEngine.isPlaying
-                                await audioEngine.play(file: file, within: folder.sortedFiles, artworkURL: artworkURL)
+                                await audioEngine.play(file: file, within: visibleFiles, artworkURL: artworkURL)
                                 if shouldPresentNowPlaying {
                                     onFirstPlaybackStarted()
                                 }
@@ -99,18 +107,7 @@ private struct FolderDetailView: View {
             }
         }
         .listSectionIndexVisibility(.visible)
-        .navigationTitle(isRoot ? "Library" : folder.name)
-        .navigationDestination(item: $selectedSubfolder) { subfolder in
-            FolderDetailView(
-                folder: subfolder,
-                artworkURL: artworkURL,
-                audioEngine: audioEngine,
-                histogramLibrary: histogramLibrary,
-                isRoot: false,
-                onFirstPlaybackStarted: onFirstPlaybackStarted
-            )
-            .navigationTitle(subfolder.name)
-        }
+        .navigationTitle("Library")
         .scrollContentBackground(.hidden)
         .background(PrydaTheme.background)
         .foregroundStyle(PrydaTheme.ink)
@@ -122,35 +119,27 @@ private struct FolderDetailView: View {
 
             Spacer()
 
-            if folder.sortedSubfolders.isEmpty {
-                folderHeaderLabel
-            } else {
-                Menu {
-                    ForEach(folder.sortedSubfolders) { subfolder in
-                        Button {
-                            selectedSubfolder = subfolder
-                        } label: {
-                            Text(subfolder.name)
-                        }
-                    }
-                } label: {
-                    HStack(spacing: 6) {
-                        folderHeaderLabel
-                        Image(systemName: "chevron.down")
-                            .font(.caption.weight(.semibold))
+            Menu {
+                Picker("Release", selection: $releaseFilter) {
+                    ForEach(LibraryFilter.Release.allCases) { option in
+                        Text(option.label).tag(option)
                     }
                 }
-                .buttonStyle(.plain)
+                .pickerStyle(.inline)
+            } label: {
+                HStack(spacing: 6) {
+                    Text(releaseFilter.label)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                        .textCase(nil)
+                        .foregroundStyle(PrydaTheme.accent)
+                    Image(systemName: "chevron.down")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(PrydaTheme.accent)
+                }
             }
+            .buttonStyle(.plain)
         }
-    }
-
-    private var folderHeaderLabel: some View {
-        Text(folder.name)
-            .lineLimit(1)
-            .truncationMode(.middle)
-            .textCase(nil)
-            .foregroundStyle(PrydaTheme.accent)
     }
 }
 

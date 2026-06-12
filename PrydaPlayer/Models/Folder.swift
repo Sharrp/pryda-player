@@ -33,6 +33,16 @@ struct Folder: Identifiable, Hashable, Sendable {
         files + subfolders.flatMap(\.allFiles)
     }
 
+    var allSortedFiles: [AudioFile] {
+        allFiles.sorted {
+            let titleComparison = $0.titleName.localizedCaseInsensitiveCompare($1.titleName)
+            if titleComparison != .orderedSame {
+                return titleComparison == .orderedAscending
+            }
+            return $0.displayArtistEventName.localizedCaseInsensitiveCompare($1.displayArtistEventName) == .orderedAscending
+        }
+    }
+
     func playbackContext(forFileID fileID: String) -> PlaybackContext? {
         if let file = sortedFiles.first(where: { $0.id == fileID }) {
             return PlaybackContext(file: file, folderFiles: sortedFiles)

@@ -10,6 +10,7 @@ struct ContentView: View {
     @State private var isPresentingNowPlaying = false
     @State private var nowPlayingDetent: PresentationDetent = .large
     @State private var didRestoreLaunchSession = false
+    @AppStorage("library.filter.release") private var releaseFilter: LibraryFilter.Release = .all
 
     private let playbackSession = PlaybackSessionStore()
 
@@ -24,6 +25,7 @@ struct ContentView: View {
                         fileScanner: fileScanner,
                         audioEngine: audioEngine,
                         histogramLibrary: histogramLibrary,
+                        releaseFilter: $releaseFilter,
                         onFirstPlaybackStarted: {
                             nowPlayingDetent = .large
                             isPresentingNowPlaying = true

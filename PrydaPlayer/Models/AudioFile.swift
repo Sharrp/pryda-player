@@ -12,6 +12,35 @@ struct AudioFile: Identifiable, Hashable, Sendable {
     let isMix: Bool
     let parentFolder: String
     let duration: TimeInterval?
+    let isReleased: Bool
+
+    init(
+        url: URL,
+        relativePath: String,
+        filename: String,
+        displayName: String,
+        artistName: String?,
+        titleName: String,
+        eventName: String?,
+        trackNumber: Int?,
+        isMix: Bool,
+        parentFolder: String,
+        duration: TimeInterval?,
+        isReleased: Bool = false
+    ) {
+        self.url = url
+        self.relativePath = relativePath
+        self.filename = filename
+        self.displayName = displayName
+        self.artistName = artistName
+        self.titleName = titleName
+        self.eventName = eventName
+        self.trackNumber = trackNumber
+        self.isMix = isMix
+        self.parentFolder = parentFolder
+        self.duration = duration
+        self.isReleased = isReleased
+    }
 
     var id: String { url.absoluteString }
     var displayArtistName: String { artistName ?? "Eric Prydz" }
@@ -30,7 +59,8 @@ struct AudioFile: Identifiable, Hashable, Sendable {
         parserPath: String? = nil,
         parentFolder: String,
         duration: TimeInterval?,
-        isMix: Bool
+        isMix: Bool,
+        isReleased: Bool = false
     ) -> AudioFile {
         let filename = url.deletingPathExtension().lastPathComponent
         let sourcePath = parserPath ?? url.path(percentEncoded: false)
@@ -47,7 +77,25 @@ struct AudioFile: Identifiable, Hashable, Sendable {
             trackNumber: parsed.trackNumber,
             isMix: isMix,
             parentFolder: parentFolder,
-            duration: duration
+            duration: duration,
+            isReleased: isReleased
+        )
+    }
+
+    func setting(isReleased flag: Bool) -> AudioFile {
+        AudioFile(
+            url: url,
+            relativePath: relativePath,
+            filename: filename,
+            displayName: displayName,
+            artistName: artistName,
+            titleName: titleName,
+            eventName: eventName,
+            trackNumber: trackNumber,
+            isMix: isMix,
+            parentFolder: parentFolder,
+            duration: duration,
+            isReleased: flag
         )
     }
 
