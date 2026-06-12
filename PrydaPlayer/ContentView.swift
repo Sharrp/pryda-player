@@ -10,6 +10,7 @@ struct ContentView: View {
     @State private var isPresentingNowPlaying = false
     @State private var nowPlayingDetent: PresentationDetent = .large
     @State private var didRestoreLaunchSession = false
+    @State private var miniPlayerHeight: CGFloat = 0
     @AppStorage("library.filter.release") private var releaseFilter: LibraryFilter.Release = .all
 
     private let playbackSession = PlaybackSessionStore()
@@ -26,6 +27,7 @@ struct ContentView: View {
                         audioEngine: audioEngine,
                         histogramLibrary: histogramLibrary,
                         releaseFilter: $releaseFilter,
+                        bottomInset: miniPlayerHeight,
                         onFirstPlaybackStarted: {
                             nowPlayingDetent = .large
                             isPresentingNowPlaying = true
@@ -48,7 +50,7 @@ struct ContentView: View {
                 }
             }
         }
-        .safeAreaInset(edge: .bottom) {
+        .overlay(alignment: .bottom) {
             if audioEngine.currentFile != nil {
                 MiniPlayerView(audioEngine: audioEngine)
                     .onTapGesture {
@@ -57,7 +59,16 @@ struct ContentView: View {
                     }
                     .padding(.horizontal, 12)
                     .padding(.bottom, 8)
+                    .background {
+                        GeometryReader { proxy in
+                            Color.clear
+                                .preference(key: MiniPlayerHeightKey.self, value: proxy.size.height)
+                        }
+                    }
             }
+        }
+        .onPreferenceChange(MiniPlayerHeightKey.self) { newValue in
+            miniPlayerHeight = newValue
         }
         .sheet(isPresented: $isPresentingFolderPicker) {
             FolderPickerView(folderAccess: folderAccess)
@@ -80,8 +91,11 @@ struct ContentView: View {
                 await scanLibraryAndRestoreSession()
             }
         }
-        .onChange(of: audioEngine.currentFile?.id) { _, _ in
+        .onChange(of: audioEngine.currentFile?.id) { _, newID in
             histogramLibrary.prepareCurrentTrack(audioEngine.currentFile)
+            if newID == nil {
+                miniPlayerHeight = 0
+            }
         }
         .onChange(of: audioEngine.isPlaying) { _, isPlaying in
             histogramLibrary.setPlaybackActive(isPlaying)
@@ -171,6 +185,13 @@ struct ContentView: View {
             nowPlayingDetent = .large
             isPresentingNowPlaying = true
         }
+    }
+}
+
+private struct MiniPlayerHeightKey: PreferenceKey {
+    static let defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
+        value = max(value, nextValue())
     }
 }
 

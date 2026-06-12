@@ -6,6 +6,7 @@ struct BrowseView: View {
     let audioEngine: AudioEngine
     let histogramLibrary: HistogramLibrary
     @Binding var releaseFilter: LibraryFilter.Release
+    var bottomInset: CGFloat = 0
     var onFirstPlaybackStarted: () -> Void = {}
 
     var body: some View {
@@ -17,6 +18,7 @@ struct BrowseView: View {
                     audioEngine: audioEngine,
                     histogramLibrary: histogramLibrary,
                     releaseFilter: $releaseFilter,
+                    bottomInset: bottomInset,
                     onFirstPlaybackStarted: onFirstPlaybackStarted
                 )
                 .refreshable {
@@ -49,6 +51,7 @@ private struct LibraryListView: View {
     let audioEngine: AudioEngine
     let histogramLibrary: HistogramLibrary
     @Binding var releaseFilter: LibraryFilter.Release
+    let bottomInset: CGFloat
     let onFirstPlaybackStarted: () -> Void
 
     private var filter: LibraryFilter {
@@ -111,6 +114,8 @@ private struct LibraryListView: View {
         .scrollContentBackground(.hidden)
         .background(PrydaTheme.background)
         .foregroundStyle(PrydaTheme.ink)
+        .contentMargins(.bottom, bottomInset + 12, for: .scrollContent)
+        .contentMargins(.bottom, bottomInset + 12, for: .scrollIndicators)
     }
 
     private var tracksHeader: some View {
