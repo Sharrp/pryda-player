@@ -56,28 +56,47 @@ final class FileScanner {
         )
         AppLogger.fileScanner.debug("Scanning folder node: \(folderURL.path(percentEncoded: false), privacy: .public), entries: \(contents.count, privacy: .public)")
 
-        var folders: [Folder] = []
-        var files: [AudioFile] = []
-
+        var subfolderURLs: [URL] = []
+        var audioURLs: [URL] = []
         for url in contents {
             let values = try url.resourceValues(forKeys: keys)
             if values.isDirectory == true {
-                let scanned = try await scanFolder(at: url, relativeTo: rootURL, manifest: manifest)
-                folders.append(scanned)
-                continue
+                subfolderURLs.append(url)
+            } else if values.isRegularFile == true {
+                let ext = url.pathExtension.lowercased()
+                if ext == "m4a" || ext == "mp3" {
+                    audioURLs.append(url)
+                }
             }
+        }
 
-            guard values.isRegularFile == true else {
-                continue
-            }
+        var folders: [Folder] = []
+        for subURL in subfolderURLs {
+            let scanned = try await scanFolder(at: subURL, relativeTo: rootURL, manifest: manifest)
+            folders.append(scanned)
+        }
 
-            let ext = url.pathExtension.lowercased()
-            guard ext == "m4a" || ext == "mp3" else {
-                continue
-            }
-
+        for url in audioURLs {
             try requestDownloadIfNeeded(for: url)
-            let duration = try await durationForFile(at: url)
+        }
+
+        let durations = try await withThrowingTaskGroup(of: (URL, TimeInterval?).self) { group -> [URL: TimeInterval?] in
+            for url in audioURLs {
+                group.addTask {
+                    let duration = try await Self.durationForFile(at: url)
+                    return (url, duration)
+                }
+            }
+            var result: [URL: TimeInterval?] = [:]
+            for try await (url, duration) in group {
+                result[url] = duration
+            }
+            return result
+        }
+
+        var files: [AudioFile] = []
+        for url in audioURLs {
+            let duration = durations[url] ?? nil
             let parserPath = relativePath(for: url, relativeTo: rootURL)
             let relativeParent = parentPath(from: parserPath)
             let pathComponents = url.pathComponents.map { $0.lowercased() }
@@ -125,7 +144,7 @@ final class FileScanner {
         return parent.isEmpty ? "/" : "/" + parent
     }
 
-    private func durationForFile(at url: URL) async throws -> TimeInterval? {
+    private nonisolated static func durationForFile(at url: URL) async throws -> TimeInterval? {
         let asset = AVURLAsset(url: url)
         let duration = try await asset.load(.duration)
         let seconds = duration.seconds

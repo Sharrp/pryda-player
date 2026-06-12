@@ -220,15 +220,27 @@ final class AudioEngine {
         playbackSession.saveCurrentFileID(file.id)
         playbackSession.saveCurrentPlaybackPosition(0)
 
-        for audioFile in upcomingFiles {
+        for (index, audioFile) in upcomingFiles.enumerated() {
             let didStartAccessing = audioFile.url.startAccessingSecurityScopedResource()
             AppLogger.audio.debug("Queueing file: \(audioFile.displayName, privacy: .public), started access: \(didStartAccessing, privacy: .public)")
             activeScopedURLs.insert(audioFile.url)
-            try? requestDownloadIfNeeded(for: audioFile.url)
+
+            if index < 2 {
+                try? requestDownloadIfNeeded(for: audioFile.url)
+            }
 
             let item = AVPlayerItem(url: audioFile.url)
             player.insert(item, after: nil)
             playerItemsByID[ObjectIdentifier(item)] = audioFile
+        }
+
+        let deferredDownloadURLs = upcomingFiles.dropFirst(2).map(\.url)
+        if !deferredDownloadURLs.isEmpty {
+            Task.detached(priority: .utility) {
+                for url in deferredDownloadURLs {
+                    try? Self.requestDownloadIfNeededInBackground(for: url)
+                }
+            }
         }
 
         if autoplay {
@@ -533,6 +545,10 @@ final class AudioEngine {
     }
 
     private func requestDownloadIfNeeded(for url: URL) throws {
+        try Self.requestDownloadIfNeededInBackground(for: url)
+    }
+
+    nonisolated static func requestDownloadIfNeededInBackground(for url: URL) throws {
         let keys: Set<URLResourceKey> = [
             .isUbiquitousItemKey,
             .ubiquitousItemDownloadingStatusKey
