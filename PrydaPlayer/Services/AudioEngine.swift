@@ -30,7 +30,7 @@ final class AudioEngine {
     private var pendingLaunchRestorePosition: TimeInterval?
 
     var canGoPrevious: Bool {
-        !playbackSequence.isEmpty && (currentSequenceIndex > 0 || currentTime > 0)
+        !playbackSequence.isEmpty
     }
 
     var canGoNext: Bool {
