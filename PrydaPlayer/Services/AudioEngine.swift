@@ -18,6 +18,7 @@ final class AudioEngine {
     private let player = AVQueuePlayer()
     private let playbackSession = PlaybackSessionStore()
     private let playbackState = PlaybackStateStore()
+    let statsTracker: PlaybackStatsTracker
     private var sequenceSourceFiles: [AudioFile] = []
     private var playbackSequence: [AudioFile] = []
     private var currentSequenceIndex = 0
@@ -28,6 +29,10 @@ final class AudioEngine {
     private var lastSavedSecond: Int = -1
     private var restoredFileID: String?
     private var pendingLaunchRestorePosition: TimeInterval?
+    private var pendingStartReason: StatsStartReason?
+    private var pendingEndReason: StatsEndReason?
+    private var isHandlingDeliberateTransition = false
+    private var suppressSeekStat = false
 
     var canGoPrevious: Bool {
         !playbackSequence.isEmpty
@@ -37,7 +42,8 @@ final class AudioEngine {
         playbackSequence.indices.contains(currentSequenceIndex + 1)
     }
 
-    init() {
+    init(statsTracker: PlaybackStatsTracker = PlaybackStatsTracker()) {
+        self.statsTracker = statsTracker
         AppLogger.audio.info("Initializing audio engine")
         shuffleEnabled = playbackSession.snapshot.shuffleEnabled
         configureAudioSession()
@@ -61,6 +67,8 @@ final class AudioEngine {
         sequenceSourceFiles = folderFiles
         playbackSequence = sequence
         currentSequenceIndex = shuffleEnabled ? 0 : (folderFiles.firstIndex(of: file) ?? 0)
+        pendingStartReason = .tapped
+        pendingEndReason = .selectedOther
         await playCurrentSequenceFromCurrentIndex(autoplay: true)
     }
 
@@ -80,6 +88,8 @@ final class AudioEngine {
         sequenceSourceFiles = folderFiles
         playbackSequence = sequence
         currentSequenceIndex = shuffleEnabled ? 0 : (folderFiles.firstIndex(of: file) ?? 0)
+        pendingStartReason = .resume
+        pendingEndReason = .stopped
         await playCurrentSequenceFromCurrentIndex(autoplay: false)
     }
 
@@ -88,6 +98,7 @@ final class AudioEngine {
         refreshCurrentTimeFromPlayer()
         player.pause()
         isPlaying = false
+        statsTracker.setPlaying(false, position: currentTime)
         persistLaunchPlaybackPosition()
         updateNowPlayingInfo()
     }
@@ -96,6 +107,7 @@ final class AudioEngine {
         AppLogger.audio.info("Resuming playback")
         player.play()
         isPlaying = true
+        statsTracker.setPlaying(true, position: currentTime)
         updateNowPlayingInfo()
     }
 
@@ -114,6 +126,8 @@ final class AudioEngine {
         }
 
         currentSequenceIndex -= 1
+        pendingStartReason = .queue
+        pendingEndReason = .previous
         Task {
             await playCurrentSequenceFromCurrentIndex(autoplay: true)
         }
@@ -125,6 +139,8 @@ final class AudioEngine {
         }
 
         currentSequenceIndex += 1
+        pendingStartReason = .queue
+        pendingEndReason = .next
         Task {
             await playCurrentSequenceFromCurrentIndex(autoplay: true)
         }
@@ -145,6 +161,11 @@ final class AudioEngine {
         let bounded = max(0, min(seconds, duration.isZero ? seconds : duration))
         player.seek(to: CMTime(seconds: bounded, preferredTimescale: 600))
         currentTime = bounded
+        if suppressSeekStat {
+            statsTracker.tick(position: bounded)
+        } else {
+            statsTracker.recordSeek(to: bounded)
+        }
         persistLaunchPlaybackPosition()
         updateNowPlayingInfo()
     }
@@ -208,6 +229,12 @@ final class AudioEngine {
         let upcomingFiles = Array(playbackSequence[currentSequenceIndex...])
         let file = playbackSequence[currentSequenceIndex]
 
+        isHandlingDeliberateTransition = true
+        if statsTracker.hasCurrentAttempt {
+            let endReason = pendingEndReason ?? .stopped
+            statsTracker.endAttempt(reason: endReason, finalPosition: currentTime)
+        }
+
         player.pause()
         player.removeAllItems()
         releaseScopedURLs()
@@ -219,6 +246,17 @@ final class AudioEngine {
         restoredFileID = nil
         playbackSession.saveCurrentFileID(file.id)
         playbackSession.saveCurrentPlaybackPosition(0)
+
+        let startReason = pendingStartReason ?? .autoplay
+        statsTracker.startAttempt(
+            file: file,
+            reason: startReason,
+            source: file.parentFolder,
+            position: pendingLaunchRestorePosition ?? 0,
+            isPlaying: autoplay
+        )
+        pendingStartReason = nil
+        pendingEndReason = nil
 
         for (index, audioFile) in upcomingFiles.enumerated() {
             let didStartAccessing = audioFile.url.startAccessingSecurityScopedResource()
@@ -252,6 +290,7 @@ final class AudioEngine {
             isPlaying = false
             AppLogger.audio.info("Playback queue restored paused")
         }
+        isHandlingDeliberateTransition = false
         updateCurrentItemState()
         updateNowPlayingInfo()
     }
@@ -347,6 +386,7 @@ final class AudioEngine {
                     ? self.player.currentItem?.duration.seconds ?? 0
                     : (self.currentFile?.duration ?? 0)
                 self.isPlaying = self.player.timeControlStatus == .playing
+                self.statsTracker.setPlaying(self.isPlaying, position: self.currentTime)
                 self.persistLaunchPlaybackPosition()
                 self.updateNowPlayingInfo()
                 await self.persistCurrentPlaybackPosition(force: false)
@@ -423,6 +463,21 @@ final class AudioEngine {
             }
             duration = item.duration.seconds.isFinite ? item.duration.seconds : (file.duration ?? 0)
             AppLogger.audio.info("Current queue item changed to: \(file.displayName, privacy: .public)")
+
+            if !isHandlingDeliberateTransition,
+               statsTracker.currentTrackPath != file.relativePath {
+                if statsTracker.hasCurrentAttempt {
+                    statsTracker.endAttempt(reason: .completed, finalPosition: statsTracker.currentLastPosition)
+                }
+                statsTracker.startAttempt(
+                    file: file,
+                    reason: .autoplay,
+                    source: file.parentFolder,
+                    position: 0,
+                    isPlaying: player.timeControlStatus == .playing
+                )
+            }
+
             restorePositionIfNeededForCurrentItem(file)
         }
 
@@ -484,6 +539,9 @@ final class AudioEngine {
     }
 
     private func restorePositionIfNeeded(for file: AudioFile) async {
+        suppressSeekStat = true
+        defer { suppressSeekStat = false }
+
         if let pendingLaunchRestorePosition {
             self.pendingLaunchRestorePosition = nil
             guard pendingLaunchRestorePosition > 0 else {

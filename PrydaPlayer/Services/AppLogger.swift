@@ -6,4 +6,5 @@ enum AppLogger {
     static let fileScanner = Logger(subsystem: subsystem, category: "FileScanner")
     static let audio = Logger(subsystem: subsystem, category: "AudioEngine")
     static let histogram = Logger(subsystem: subsystem, category: "Histogram")
+    static let stats = Logger(subsystem: subsystem, category: "Stats")
 }

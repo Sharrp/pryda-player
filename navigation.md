@@ -61,6 +61,10 @@ Use this when you need to find something fast instead of pretending the folder t
   Central `OSLog` categories for debugging.
 - `PrydaPlayer/Services/HistogramLibrary.swift`
   Lazy histogram generation, cache lookup/writes under `<media-root>/.app/histograms/`, and prioritization between current-track, visible-track, and idle indexing work.
+- `PrydaPlayer/Services/StatsStore.swift`
+  SQLite (raw `sqlite3`) actor at `<media-root>/.app/stats.sqlite`. Records `play_attempt` rows and exposes queries for totals, top tracks, most skipped, and hour-of-day distribution. Holds the `StatsPeriod`, `TopTrackOrdering`, and reason enums used by the tracker and UI.
+- `PrydaPlayer/Services/PlaybackStatsTracker.swift`
+  @MainActor accumulator for the in-flight play attempt. Owned by `AudioEngine`; flushes finalized attempts to `StatsStore` via fire-and-forget Task.
 
 ## Views
 
@@ -69,7 +73,9 @@ Use this when you need to find something fast instead of pretending the folder t
 - `PrydaPlayer/Views/NowPlayingView.swift`
   Full player UI.
 - `PrydaPlayer/Views/SettingsView.swift`
-  Settings sheet. Currently owns the selected library folder path display and folder-picker entrypoint.
+  Settings sheet. Owns the selected library folder path display and folder-picker entrypoint, plus the NavigationLink into `StatsView` once a stats store is available.
+- `PrydaPlayer/Views/StatsView.swift`
+  Listening stats screen. Period picker (calendar + rolling), totals, top tracks, most skipped, and hour-of-day histogram. Reads from `StatsStore`.
 - `PrydaPlayer/Views/MiniPlayerView.swift`
   Bottom mini player.
 - `PrydaPlayer/Views/Formatting.swift`
@@ -106,6 +112,8 @@ Use this when you need to find something fast instead of pretending the folder t
   `HistogramLibrary.swift`, `TrackHistogram.swift`, `NowPlayingView.swift`, then `ContentView.swift` / `BrowseView.swift` for scheduling behavior.
 - Player UI concepting:
   `prototypes/v1/Pryda Player.html`, then translate the chosen direction into `NowPlayingView.swift`.
+- Stats schema, queries, or tracker rules (ignore/qualified thresholds, end reasons):
+  `StatsStore.swift` (schema + SQL), `PlaybackStatsTracker.swift` (accumulation), `AudioEngine.swift` (start/end attribution at play/restore/next/previous/natural advance), then `StatsView.swift` for display.
 
 ## Project maintenance
 

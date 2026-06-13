@@ -2,6 +2,8 @@ import SwiftUI
 
 struct SettingsView: View {
     let folderAccess: FolderAccess
+    var statsStore: StatsStore?
+    var statsNameResolver: ((String) -> String)?
 
     @Environment(\.dismiss) private var dismiss
     @State private var isPresentingFolderPicker = false
@@ -26,6 +28,16 @@ struct SettingsView: View {
                         isPresentingFolderPicker = true
                     } label: {
                         Label("Choose Folder", systemImage: "folder")
+                    }
+                }
+
+                if let statsStore, let statsNameResolver {
+                    Section {
+                        NavigationLink {
+                            StatsView(store: statsStore, nameResolver: statsNameResolver)
+                        } label: {
+                            Label("Listening Stats", systemImage: "chart.bar.fill")
+                        }
                     }
                 }
 

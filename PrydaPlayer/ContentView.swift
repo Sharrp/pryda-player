@@ -5,6 +5,7 @@ struct ContentView: View {
     @State private var fileScanner = FileScanner()
     @State private var audioEngine = AudioEngine()
     @State private var histogramLibrary = HistogramLibrary()
+    @State private var statsStore: StatsStore?
     @State private var isPresentingFolderPicker = false
     @State private var isPresentingSettings = false
     @State private var isPresentingNowPlaying = false
@@ -74,7 +75,11 @@ struct ContentView: View {
             FolderPickerView(folderAccess: folderAccess)
         }
         .sheet(isPresented: $isPresentingSettings) {
-            SettingsView(folderAccess: folderAccess)
+            SettingsView(
+                folderAccess: folderAccess,
+                statsStore: statsStore,
+                statsNameResolver: statsNameResolver
+            )
         }
         .sheet(isPresented: $isPresentingNowPlaying) {
             NowPlayingView(audioEngine: audioEngine, histogramLibrary: histogramLibrary)
@@ -153,8 +158,38 @@ struct ContentView: View {
         await fileScanner.scanSelectedFolder(using: folderAccess)
         await histogramLibrary.setMediaRoot(folderAccess.selectedFolderURL)
         histogramLibrary.queueLibraryIndexing(fileScanner.rootFolder?.allFiles ?? [])
+        await configureStatsStore()
         await restoreLaunchSessionIfNeeded()
         histogramLibrary.prepareCurrentTrack(audioEngine.currentFile)
+    }
+
+    private func configureStatsStore() async {
+        guard let mediaRoot = folderAccess.selectedFolderURL else {
+            audioEngine.statsTracker.setStore(nil)
+            statsStore = nil
+            return
+        }
+
+        do {
+            let store = try StatsStore(mediaRootURL: mediaRoot)
+            try await store.open()
+            statsStore = store
+            audioEngine.statsTracker.setStore(store)
+        } catch {
+            AppLogger.stats.error("Failed to open stats store: \(error.localizedDescription, privacy: .public)")
+            statsStore = nil
+            audioEngine.statsTracker.setStore(nil)
+        }
+    }
+
+    private var statsNameResolver: (String) -> String {
+        let lookup: [String: String] = (fileScanner.rootFolder?.allFiles ?? [])
+            .reduce(into: [:]) { dict, file in
+                dict[file.relativePath] = file.displayName
+            }
+        return { path in
+            lookup[path] ?? URL(fileURLWithPath: path).deletingPathExtension().lastPathComponent
+        }
     }
 
     private func restoreLaunchSessionIfNeeded() async {
