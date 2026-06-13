@@ -487,8 +487,7 @@ final class AudioEngine {
         if let pendingLaunchRestorePosition {
             self.pendingLaunchRestorePosition = nil
             guard pendingLaunchRestorePosition > 0 else {
-                AppLogger.audio.debug("Launch restore position is zero; starting from beginning")
-                seek(to: 0)
+                AppLogger.audio.debug("Launch restore position is zero; no seek needed")
                 return
             }
 
@@ -498,8 +497,7 @@ final class AudioEngine {
         }
 
         guard file.isMix else {
-            AppLogger.audio.debug("Track is not a mix; starting from zero")
-            seek(to: 0)
+            AppLogger.audio.debug("Track is not a mix; no resume seek")
             return
         }
 
@@ -509,7 +507,8 @@ final class AudioEngine {
             return
         }
 
-        AppLogger.audio.info("Restoring mix position for \(file.displayName, privacy: .public) to \(Int(savedPosition), privacy: .public)s")
+        let playerPosition = player.currentTime().seconds
+        AppLogger.audio.info("Restoring mix position for \(file.displayName, privacy: .public) to \(Int(savedPosition), privacy: .public)s (player was at \(playerPosition.isFinite ? Int(playerPosition) : -1, privacy: .public)s)")
         seek(to: savedPosition)
     }
 
