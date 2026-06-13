@@ -71,7 +71,7 @@
 		BC6FF098D89EF6ED684211FE /* BrowseView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BrowseView.swift; sourceTree = "<group>"; };
 		BE804D5276DF766E9E5FF369 /* FileScanner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FileScanner.swift; sourceTree = "<group>"; };
 		CA71834BDA44B73E731963E0 /* AudioEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioEngine.swift; sourceTree = "<group>"; };
-		EBB3AC05158864E29DA80943 /* PrydaPlayerTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = PrydaPlayerTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		EBB3AC05158864E29DA80943 /* PrydaPlayerTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = PrydaPlayerTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		F193FB8FCD40E6175296FD9D /* FilenameEnricher.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FilenameEnricher.swift; sourceTree = "<group>"; };
 		FF5729DFEAFF92BF6D14DC01 /* NowPlayingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NowPlayingView.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
@@ -216,9 +216,6 @@
 				BuildIndependentTargetsInParallel = YES;
 				LastUpgradeCheck = 1430;
 				TargetAttributes = {
-					61BF32CC6765C86C7DA18FDD = {
-						DevelopmentTeam = "";
-					};
 					6FAE467936A5CCD67C73FD58 = {
 						DevelopmentTeam = YLHBNR4ACZ;
 					};
@@ -400,6 +397,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				BUNDLE_LOADER = "$(TEST_HOST)";
+				DEVELOPMENT_TEAM = YLHBNR4ACZ;
 				GENERATE_INFOPLIST_FILE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -441,6 +439,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				BUNDLE_LOADER = "$(TEST_HOST)";
+				DEVELOPMENT_TEAM = YLHBNR4ACZ;
 				GENERATE_INFOPLIST_FILE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
 				LD_RUNPATH_SEARCH_PATHS = (
