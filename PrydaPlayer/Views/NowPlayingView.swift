@@ -97,7 +97,7 @@ struct NowPlayingView: View {
     }
 
     private var topBar: some View {
-        HStack {
+        HStack(spacing: 0) {
             Button {
                 dismiss()
             } label: {
@@ -108,20 +108,29 @@ struct NowPlayingView: View {
             .buttonStyle(.plain)
             .foregroundStyle(secondaryTextColor)
 
-            Spacer()
-
-            Text(breadcrumb)
-                .font(.system(size: 10, weight: .medium, design: .monospaced))
-                .tracking(2.2)
-                .foregroundStyle(secondaryTextColor)
-                .lineLimit(1)
-                .minimumScaleFactor(0.75)
-
-            Spacer()
+            Spacer(minLength: 0)
 
             Color.clear
                 .frame(width: 36, height: 36)
         }
+        .overlay {
+            if let queueLabel {
+                Text(queueLabel)
+                    .font(.system(size: 10, weight: .medium, design: .monospaced))
+                    .tracking(2.2)
+                    .foregroundStyle(secondaryTextColor)
+                    .lineLimit(1)
+                    .accessibilityLabel("Queue position \(queueLabel)")
+            }
+        }
+    }
+
+    private var queueLabel: String? {
+        guard let position = audioEngine.queuePosition, audioEngine.queueCount > 1 else {
+            return nil
+        }
+
+        return "\(position) of \(audioEngine.queueCount)"
     }
 
     private var titleBlock: some View {
@@ -178,18 +187,6 @@ struct NowPlayingView: View {
         }
         .frame(height: 72)
         .animation(PrydaMotion.smooth(duration: 0.2), value: audioEngine.isPlaying)
-    }
-
-    private var breadcrumb: String {
-        guard let file = audioEngine.currentFile else {
-            return "PRYDA PLAYER"
-        }
-
-        guard let folder = displayFolderName(for: file) else {
-            return file.isMix ? "MIXES" : "TRACKS"
-        }
-
-        return "\(file.isMix ? "MIXES" : "TRACKS") · \(folder.uppercased())"
     }
 
     private var metaLine: String {

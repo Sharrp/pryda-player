@@ -42,6 +42,17 @@ final class AudioEngine {
         playbackSequence.indices.contains(currentSequenceIndex + 1)
     }
 
+    var queueCount: Int {
+        playbackSequence.count
+    }
+
+    var queuePosition: Int? {
+        guard playbackSequence.indices.contains(currentSequenceIndex) else {
+            return nil
+        }
+        return currentSequenceIndex + 1
+    }
+
     init(statsTracker: PlaybackStatsTracker = PlaybackStatsTracker()) {
         self.statsTracker = statsTracker
         AppLogger.audio.info("Initializing audio engine")
