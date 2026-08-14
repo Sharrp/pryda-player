@@ -60,7 +60,7 @@ Use this when you need to find something fast instead of pretending the folder t
 - `PrydaPlayer/Services/AppLogger.swift`
   Central `OSLog` categories for debugging.
 - `PrydaPlayer/Services/HistogramLibrary.swift`
-  Lazy histogram generation, cache lookup/writes under `<media-root>/.app/histograms/`, and prioritization between current-track, visible-track, and idle indexing work.
+  Lazy histogram generation, cache lookup/writes under `<media-root>/.app/histograms/`, and prioritization between current-track, visible-track, and idle indexing work. Publishes `IndexProgress` (position in the indexing run + decode fraction of the active job) for the seek band.
 - `PrydaPlayer/Services/StatsStore.swift`
   SQLite (raw `sqlite3`) actor at `<media-root>/.app/stats.sqlite`. Records `play_attempt` rows and exposes queries for totals, top tracks, most skipped, and hour-of-day distribution. Holds the `StatsPeriod`, `TopTrackOrdering`, and reason enums used by the tracker and UI.
 - `PrydaPlayer/Services/PlaybackStatsTracker.swift`

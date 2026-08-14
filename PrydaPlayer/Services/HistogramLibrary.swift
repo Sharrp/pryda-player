@@ -36,7 +36,26 @@ final class HistogramLibrary {
         case failed(Date)
     }
 
+    /// Snapshot of the background indexing run, used by the seek band while a histogram is still being built.
+    struct IndexProgress: Equatable {
+        var completed: Int = 0
+        var total: Int = 0
+        /// Decode progress of the job running right now, or `nil` when it cannot be estimated.
+        var currentFraction: Double?
+
+        /// 1-based position of the job currently being built.
+        var currentPosition: Int {
+            guard total > 0 else { return 0 }
+            return min(completed + 1, total)
+        }
+
+        var hasWork: Bool {
+            total > 0
+        }
+    }
+
     var currentTrackState: CurrentTrackState = .idle
+    private(set) var indexProgress = IndexProgress()
 
     private let worker = HistogramWorker()
     private var mediaRootURL: URL?
@@ -56,6 +75,7 @@ final class HistogramLibrary {
             currentTrackState = .idle
             queue.removeAll()
             entryStates.removeAll()
+            indexProgress = IndexProgress()
             activeTask?.cancel()
             activeTask = nil
             activeJob = nil
@@ -74,6 +94,7 @@ final class HistogramLibrary {
 
             queue.removeAll()
             entryStates.removeAll()
+            indexProgress = IndexProgress()
             activeTask?.cancel()
             activeTask = nil
             activeJob = nil
@@ -134,6 +155,9 @@ final class HistogramLibrary {
     }
 
     func queueLibraryIndexing(_ files: [AudioFile]) {
+        indexProgress.total = max(files.count, entryStates.count)
+        refreshCompletedCount()
+
         guard !isPlaybackActive else {
             return
         }
@@ -186,9 +210,19 @@ final class HistogramLibrary {
         let job = queue.remove(at: nextIndex)
         activeJob = job
         entryStates[job.file.id] = .loading
+        indexProgress.currentFraction = nil
 
         if currentFile?.id == job.file.id {
             currentTrackState = .loading
+        }
+
+        let onProgress: @Sendable (Double) -> Void = { fraction in
+            Task { @MainActor in
+                guard self.activeJob?.file.id == job.file.id else {
+                    return
+                }
+                self.indexProgress.currentFraction = fraction
+            }
         }
 
         activeTask = Task(priority: .utility) { [worker] in
@@ -202,7 +236,8 @@ final class HistogramLibrary {
 
                 let histogram = try await worker.loadOrGenerateHistogram(
                     for: job.file,
-                    mediaRootURL: mediaRootURL
+                    mediaRootURL: mediaRootURL,
+                    onProgress: onProgress
                 )
 
                 await MainActor.run {
@@ -223,6 +258,7 @@ final class HistogramLibrary {
     private func finish(job: Job, result: Result<TrackHistogram, Error>) {
         activeTask = nil
         activeJob = nil
+        indexProgress.currentFraction = nil
 
         switch result {
         case .success(let histogram):
@@ -238,7 +274,20 @@ final class HistogramLibrary {
             }
         }
 
+        refreshCompletedCount()
         startNextJobIfNeeded()
+    }
+
+    private func refreshCompletedCount() {
+        let ready = entryStates.values.filter { state in
+            if case .ready = state {
+                return true
+            }
+            return false
+        }.count
+
+        indexProgress.total = max(indexProgress.total, ready)
+        indexProgress.completed = ready
     }
 
     private func `defer`(job: Job) {
@@ -332,12 +381,16 @@ private actor HistogramWorker {
         return values.ubiquitousItemDownloadingStatus == .current
     }
 
-    func loadOrGenerateHistogram(for file: AudioFile, mediaRootURL: URL) async throws -> TrackHistogram {
+    func loadOrGenerateHistogram(
+        for file: AudioFile,
+        mediaRootURL: URL,
+        onProgress: @escaping @Sendable (Double) -> Void
+    ) async throws -> TrackHistogram {
         if let cached = try loadCachedHistogram(for: file, mediaRootURL: mediaRootURL) {
             return cached
         }
 
-        let generated = try await generateHistogram(for: file)
+        let generated = try await generateHistogram(for: file, onProgress: onProgress)
         try store(generated, for: file, mediaRootURL: mediaRootURL)
         return generated
     }
@@ -400,7 +453,10 @@ private actor HistogramWorker {
         }
     }
 
-    private func generateHistogram(for file: AudioFile) async throws -> TrackHistogram {
+    private func generateHistogram(
+        for file: AudioFile,
+        onProgress: @escaping @Sendable (Double) -> Void
+    ) async throws -> TrackHistogram {
         let asset = AVURLAsset(url: file.url)
         let tracks = try await asset.loadTracks(withMediaType: .audio)
         guard let track = tracks.first else {
@@ -440,6 +496,7 @@ private actor HistogramWorker {
         let sampleRate = streamDescription.pointee.mSampleRate
         let channels = max(Int(streamDescription.pointee.mChannelsPerFrame), 1)
         let framesPerBucket = max(Int(sampleRate * TrackHistogram.bucketDuration), 1)
+        let expectedBucketCount = file.duration.map { max(Int($0 / TrackHistogram.bucketDuration), 1) }
 
         var buckets: [HistogramBucket] = []
         var currentPeak: Float = 0
@@ -523,6 +580,9 @@ private actor HistogramWorker {
 
             bufferCounter += 1
             if bufferCounter.isMultiple(of: 24) {
+                if let expectedBucketCount {
+                    onProgress(min(Double(buckets.count) / Double(expectedBucketCount), 1))
+                }
                 await Task.yield()
             }
         }

@@ -60,6 +60,7 @@ struct NowPlayingView: View {
                         duration: max(audioEngine.duration, 1),
                         isScrubbing: isScrubbing,
                         histogramState: histogramLibrary.currentTrackState,
+                        indexProgress: histogramLibrary.indexProgress,
                         palette: playerPalette,
                         timeColor: secondaryTextColor,
                         onScrubChanged: { value in
@@ -257,6 +258,7 @@ private struct HistogramSeekBand: View {
     let duration: Double
     let isScrubbing: Bool
     let histogramState: HistogramLibrary.CurrentTrackState
+    let indexProgress: HistogramLibrary.IndexProgress
     let palette: PrydaPalette
     let timeColor: Color
     let onScrubChanged: (Double) -> Void
@@ -371,12 +373,24 @@ private struct HistogramSeekBand: View {
             .clipped()
             .animation(PrydaMotion.smooth(duration: 0.28), value: isScrubbing)
         case .loading:
-            HistogramStatusBand(message: "Loading histogram...", palette: palette)
+            HistogramStatusBand(
+                message: loadingMessage,
+                fillFraction: indexProgress.currentFraction,
+                palette: palette
+            )
         case .unavailable:
             HistogramStatusBand(message: "Histogram unavailable", palette: palette)
         case .idle:
             HistogramStatusBand(message: nil, palette: palette)
         }
+    }
+
+    private var loadingMessage: String {
+        guard indexProgress.hasWork else {
+            return "Loading histogram..."
+        }
+
+        return "Loading histogram \(indexProgress.currentPosition) of \(indexProgress.total)"
     }
 
     private func labelOffset(playheadX: CGFloat, width: CGFloat, labelWidth: CGFloat) -> CGFloat {
@@ -453,10 +467,20 @@ private struct HistogramDots: View {
 
 private struct HistogramStatusBand: View {
     let message: String?
+    var fillFraction: Double?
     let palette: PrydaPalette
 
     var body: some View {
         ZStack(alignment: .bottomLeading) {
+            if let fillFraction {
+                GeometryReader { proxy in
+                    Rectangle()
+                        .fill(palette.accent.opacity(0.16))
+                        .frame(width: proxy.size.width * min(max(fillFraction, 0), 1))
+                        .animation(PrydaMotion.smooth(duration: 0.3), value: fillFraction)
+                }
+            }
+
             Rectangle()
                 .fill(PrydaTheme.ink.opacity(0.08))
                 .frame(height: 1)
