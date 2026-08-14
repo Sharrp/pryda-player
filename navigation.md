@@ -14,10 +14,11 @@ Use this when you need to find something fast instead of pretending the folder t
   XcodeGen source of truth for the project structure and target settings.
 - `idea.md`
   Product intent / scope.
-- `plan.md`
-  MVP implementation checklist.
-- `questions.md`
-  Product decisions, assumptions, and unresolved follow-ups.
+- `todo.md`
+  Open work and blockers, with the evidence behind them. Read before picking up the beat/sphere work.
+- `scripts/`
+  Project generation (`generate-project.sh`) and the Python beat-detection prototype
+  (`beat-analysis/`) used to validate tempo and section detection against real tracks.
 - `icon.png`
   Source image used for the app icon set.
 - `prototypes/`
