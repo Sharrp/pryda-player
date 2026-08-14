@@ -9,7 +9,9 @@ settings:
     SWIFT_VERSION: 6.0
     TARGETED_DEVICE_FAMILY: 1,2
     SWIFT_STRICT_CONCURRENCY: complete
-    DEVELOPMENT_TEAM: ""
+    # Every target needs this, not just the app: an empty team here silently breaks device
+    # signing for PrydaPlayerTests on the next `xcodegen generate`.
+    DEVELOPMENT_TEAM: YLHBNR4ACZ
 targets:
   PrydaPlayer:
     type: application

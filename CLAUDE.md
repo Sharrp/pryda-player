@@ -33,6 +33,10 @@ A personal music player for the Eric Prydz universe (Pryda, Cirez D, Tonja Holma
 - Test: `mcp__xcodebuildmcp__test_sim_name_proj`
 - Clean: `mcp__xcodebuildmcp__clean`
 
+## Project generation
+- Regenerate the Xcode project with `./scripts/generate-project.sh`, never `xcodegen generate` directly.
+- Signing and target settings belong in `project.yml`. Do not hand-edit `project.pbxproj` — the next regeneration discards it.
+
 ## Project Docs
 - Read `navigation.md` before wandering the repo blindly
 - Update `navigation.md` whenever the file layout, ownership, or usual edit paths change

@@ -122,6 +122,7 @@ Use this when you need to find something fast instead of pretending the folder t
 ## Project maintenance
 
 - After adding/removing source files, regenerate the project:
-  `xcodegen generate`
+  `./scripts/generate-project.sh`
+  Never run `xcodegen generate` directly. XcodeGen cannot express the xctest product file type, so a bare run reverts it and drops device signing — silently, until someone builds on hardware. The script reapplies it and fails loudly if signing did not survive.
 - Main verification build used so far:
   `DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer xcodebuild -project PrydaPlayer.xcodeproj -scheme PrydaPlayer -destination 'platform=iOS Simulator,name=iPhone 17,OS=26.4.1' build`
