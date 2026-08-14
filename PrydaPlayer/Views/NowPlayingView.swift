@@ -7,6 +7,7 @@ struct NowPlayingView: View {
     @Bindable var histogramLibrary: HistogramLibrary
     @State private var scrubPosition: Double = 0
     @State private var isScrubbing = false
+    @State private var isPresentingTrackDetails = false
 
     private var currentPosition: Double {
         isScrubbing ? scrubPosition : audioEngine.currentTime
@@ -183,7 +184,20 @@ struct NowPlayingView: View {
                 audioEngine.goToNext()
             }
 
-            PlayerIconButton(systemName: "ellipsis", size: 26, palette: playerPalette) {
+            PlayerIconButton(
+                systemName: "ellipsis",
+                size: 26,
+                isEnabled: audioEngine.currentFile != nil,
+                palette: playerPalette,
+                accessibilityLabel: "Track details"
+            ) {
+                isPresentingTrackDetails = true
+            }
+            .popover(isPresented: $isPresentingTrackDetails) {
+                if let file = audioEngine.currentFile {
+                    TrackDetailsPopover(file: file)
+                        .presentationCompactAdaptation(.popover)
+                }
             }
         }
         .frame(height: 72)
@@ -200,13 +214,44 @@ struct NowPlayingView: View {
         } ?? 17
     }
 
-    private func displayFolderName(for file: AudioFile) -> String? {
-        let folder = file.parentFolder.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !folder.isEmpty, folder != "/" else {
-            return nil
-        }
+}
 
-        return folder
+/// Debug readout for how the filename parser and `released.txt` classified the current track.
+private struct TrackDetailsPopover: View {
+    let file: AudioFile
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            row("Released", file.isReleased ? "yes" : "no")
+            row("Artist", file.artistName ?? "—")
+            row("Title", file.titleName)
+            row("Source", file.eventName ?? "—")
+            row("Track no.", file.trackNumber.map(String.init) ?? "—")
+            row("Mix", file.isMix ? "yes" : "no")
+
+            Text(file.relativePath)
+                .font(.system(size: 10, design: .monospaced))
+                .foregroundStyle(PrydaTheme.inkDim.opacity(0.8))
+                .textSelection(.enabled)
+                .padding(.top, 2)
+        }
+        .padding(16)
+        .frame(minWidth: 260, alignment: .leading)
+        .background(PrydaTheme.surface)
+    }
+
+    private func row(_ label: String, _ value: String) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 10) {
+            Text(label)
+                .font(.system(size: 11, weight: .medium, design: .monospaced))
+                .foregroundStyle(PrydaTheme.inkDim)
+                .frame(width: 74, alignment: .leading)
+
+            Text(value)
+                .font(.system(size: 12, design: .monospaced))
+                .foregroundStyle(PrydaTheme.ink)
+                .textSelection(.enabled)
+        }
     }
 }
 
