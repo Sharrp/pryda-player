@@ -39,13 +39,15 @@ Use this when you need to find something fast instead of pretending the folder t
 - `PrydaPlayer/Models/AudioFile.swift`
   File-level content model, relative-path identity, and filename parsing rules.
 - `PrydaPlayer/Models/Folder.swift`
-  Recursive folder tree model plus lookup helpers for playback and library-wide file traversal.
+  Recursive folder tree model, library-wide file traversal (`allFiles`), and file-by-ID lookup.
 - `PrydaPlayer/Models/TrackHistogram.swift`
   Histogram bucket model plus render-width downsampling for the seek UI.
 - `PrydaPlayer/Models/ReleasedManifest.swift`
   Parses `released.txt` at the library root (`# Artist` headers + bare track titles) and matches against parsed artist/title.
 - `PrydaPlayer/Models/LibraryFilter.swift`
   Library filter struct (currently a release toggle); extend here to add more filter dimensions.
+- `PrydaPlayer/Models/LibraryListing.swift`
+  Single source of truth for on-screen ordering: `LibraryGrouping` (by name / by episode), section building, and the flat `orderedFiles` list that playback queues are built from. Change ordering here, not in the views.
 
 ## Services
 
@@ -69,9 +71,9 @@ Use this when you need to find something fast instead of pretending the folder t
 ## Views
 
 - `PrydaPlayer/Views/BrowseView.swift`
-  Track list and folder navigation entrypoint; child folders are selected from the track section header instead of a separate folder list.
+  Track list. Renders the sections from `LibraryListing` and owns the header controls (Shuffle button, grouping + release menu).
 - `PrydaPlayer/Views/NowPlayingView.swift`
-  Full player UI.
+  Full player UI. The `...` control opens `TrackDetailsPopover`, a debug readout of how the parser and `released.txt` classified the current track.
 - `PrydaPlayer/Views/SettingsView.swift`
   Settings sheet. Owns the selected library folder path display and folder-picker entrypoint, plus the NavigationLink into `StatsView` once a stats store is available.
 - `PrydaPlayer/Views/StatsView.swift`
@@ -108,6 +110,8 @@ Use this when you need to find something fast instead of pretending the folder t
   `ContentView.swift`, `AudioEngine.swift`, `PlaybackState.swift`, `Folder.swift`.
 - Browse or player UI changes:
   `BrowseView.swift`, `MiniPlayerView.swift`, `NowPlayingView.swift`, `PrydaTheme.swift`.
+- Grouping, section order, or "which tracks end up in the queue":
+  `LibraryListing.swift` (plus `LibraryFilter.swift`), then `BrowseView.swift` for rendering and `ContentView.swift` for the launch-restore queue.
 - Histogram generation / cache / seek-band behavior:
   `HistogramLibrary.swift`, `TrackHistogram.swift`, `NowPlayingView.swift`, then `ContentView.swift` / `BrowseView.swift` for scheduling behavior.
 - Player UI concepting:

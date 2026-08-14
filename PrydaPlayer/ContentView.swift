@@ -13,8 +13,17 @@ struct ContentView: View {
     @State private var didRestoreLaunchSession = false
     @State private var miniPlayerHeight: CGFloat = 0
     @AppStorage("library.filter.release") private var releaseFilter: LibraryFilter.Release = .all
+    @AppStorage("library.grouping") private var grouping: LibraryGrouping = .alphabetical
 
     private let playbackSession = PlaybackSessionStore()
+
+    private var listing: LibraryListing {
+        LibraryListing.make(
+            folder: fileScanner.rootFolder,
+            filter: LibraryFilter(release: releaseFilter),
+            grouping: grouping
+        )
+    }
 
     var body: some View {
         NavigationStack {
@@ -27,7 +36,9 @@ struct ContentView: View {
                         fileScanner: fileScanner,
                         audioEngine: audioEngine,
                         histogramLibrary: histogramLibrary,
+                        listing: listing,
                         releaseFilter: $releaseFilter,
+                        grouping: $grouping,
                         bottomInset: miniPlayerHeight,
                         onFirstPlaybackStarted: {
                             nowPlayingDetent = .large
@@ -204,14 +215,20 @@ struct ContentView: View {
 
         guard
             let currentFileID = snapshot.currentFileID,
-            let context = rootFolder.playbackContext(forFileID: currentFileID)
+            let file = rootFolder.file(withID: currentFileID)
         else {
             return
         }
 
+        // Restore against the same list Browse shows, so the filter and ordering survive a relaunch.
+        var queueFiles = listing.orderedFiles
+        if !queueFiles.contains(file) {
+            queueFiles.insert(file, at: 0)
+        }
+
         await audioEngine.restore(
-            file: context.file,
-            within: context.folderFiles,
+            file: file,
+            within: queueFiles,
             artworkURL: fileScanner.cachedCoverArtURL,
             position: snapshot.currentPlaybackPosition
         )

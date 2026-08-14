@@ -34,6 +34,8 @@
 		D2AE02582765075D1C70833C /* ReleasedManifest.swift in Sources */ = {isa = PBXBuildFile; fileRef = 352ADD76818E5B2BC3D9BA68 /* ReleasedManifest.swift */; };
 		D69CCC7CE181A602D861E7B7 /* Formatting.swift in Sources */ = {isa = PBXBuildFile; fileRef = 155C3DDD0A1629138EE17350 /* Formatting.swift */; };
 		E9AA86CD7D6F93AD88DE037C /* TrackHistogram.swift in Sources */ = {isa = PBXBuildFile; fileRef = B4AE7624BC8672FDE90C96E2 /* TrackHistogram.swift */; };
+		EBCE388D54F4FB8FEE90E41E /* LibraryListing.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD23B07444D1A474A1CB9132 /* LibraryListing.swift */; };
+		F7CF43C03AC2CFD8B8D430D3 /* LibraryListingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 440E4AA3885CB7315DE7C623 /* LibraryListingTests.swift */; };
 		F8624425A8B9F80FB2C7D2CF /* HistogramLibrary.swift in Sources */ = {isa = PBXBuildFile; fileRef = A4FCDBF7C2F2CDD113932B33 /* HistogramLibrary.swift */; };
 /* End PBXBuildFile section */
 
@@ -60,6 +62,7 @@
 		39CA262CB054E0C4301149AA /* AudioFileDisplayTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioFileDisplayTests.swift; sourceTree = "<group>"; };
 		3B073D587066736366A2353E /* FolderAccess.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FolderAccess.swift; sourceTree = "<group>"; };
 		3F672A815F394812FB5E845B /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
+		440E4AA3885CB7315DE7C623 /* LibraryListingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryListingTests.swift; sourceTree = "<group>"; };
 		4434F638D3CB74E1614F01AE /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
 		5D5371D52D1143ABB631E564 /* StatsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StatsView.swift; sourceTree = "<group>"; };
 		64DF92E706F8D2B183CD2B3A /* AutoScrollingText.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AutoScrollingText.swift; sourceTree = "<group>"; };
@@ -77,7 +80,8 @@
 		BC6FF098D89EF6ED684211FE /* BrowseView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BrowseView.swift; sourceTree = "<group>"; };
 		BE804D5276DF766E9E5FF369 /* FileScanner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FileScanner.swift; sourceTree = "<group>"; };
 		CA71834BDA44B73E731963E0 /* AudioEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioEngine.swift; sourceTree = "<group>"; };
-		EBB3AC05158864E29DA80943 /* PrydaPlayerTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = PrydaPlayerTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		CD23B07444D1A474A1CB9132 /* LibraryListing.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryListing.swift; sourceTree = "<group>"; };
+		EBB3AC05158864E29DA80943 /* PrydaPlayerTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = PrydaPlayerTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		F193FB8FCD40E6175296FD9D /* FilenameEnricher.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FilenameEnricher.swift; sourceTree = "<group>"; };
 		FF5729DFEAFF92BF6D14DC01 /* NowPlayingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NowPlayingView.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
@@ -147,6 +151,7 @@
 				66F4D37B3816F2A0F0C68C3E /* FilenameParser.swift */,
 				9160A439F9ACB962E52F95CC /* Folder.swift */,
 				025D752964402A89FDB52344 /* LibraryFilter.swift */,
+				CD23B07444D1A474A1CB9132 /* LibraryListing.swift */,
 				352ADD76818E5B2BC3D9BA68 /* ReleasedManifest.swift */,
 				B4AE7624BC8672FDE90C96E2 /* TrackHistogram.swift */,
 			);
@@ -158,6 +163,7 @@
 			children = (
 				39CA262CB054E0C4301149AA /* AudioFileDisplayTests.swift */,
 				2722B16F23017B8625F398A7 /* FilenameParserTests.swift */,
+				440E4AA3885CB7315DE7C623 /* LibraryListingTests.swift */,
 			);
 			path = PrydaPlayerTests;
 			sourceTree = "<group>";
@@ -225,9 +231,6 @@
 				BuildIndependentTargetsInParallel = YES;
 				LastUpgradeCheck = 1430;
 				TargetAttributes = {
-					61BF32CC6765C86C7DA18FDD = {
-						DevelopmentTeam = "";
-					};
 					6FAE467936A5CCD67C73FD58 = {
 						DevelopmentTeam = YLHBNR4ACZ;
 					};
@@ -271,6 +274,7 @@
 			files = (
 				517431D549EB668CE334E15E /* AudioFileDisplayTests.swift in Sources */,
 				B1DA0BDC0275CA0B5A76B7FD /* FilenameParserTests.swift in Sources */,
+				F7CF43C03AC2CFD8B8D430D3 /* LibraryListingTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -292,6 +296,7 @@
 				D69CCC7CE181A602D861E7B7 /* Formatting.swift in Sources */,
 				F8624425A8B9F80FB2C7D2CF /* HistogramLibrary.swift in Sources */,
 				C620EF0CBB33A0863AD11022 /* LibraryFilter.swift in Sources */,
+				EBCE388D54F4FB8FEE90E41E /* LibraryListing.swift in Sources */,
 				9E1CBA7774F9E31160285BFE /* MiniPlayerView.swift in Sources */,
 				537F2D36E39F48A5DA2FFFE1 /* NowPlayingView.swift in Sources */,
 				8605115D6ACB0F52DFA7F5BD /* PlaybackState.swift in Sources */,
@@ -412,6 +417,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				BUNDLE_LOADER = "$(TEST_HOST)";
+				DEVELOPMENT_TEAM = YLHBNR4ACZ;
 				GENERATE_INFOPLIST_FILE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -453,6 +459,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				BUNDLE_LOADER = "$(TEST_HOST)";
+				DEVELOPMENT_TEAM = YLHBNR4ACZ;
 				GENERATE_INFOPLIST_FILE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
 				LD_RUNPATH_SEARCH_PATHS = (

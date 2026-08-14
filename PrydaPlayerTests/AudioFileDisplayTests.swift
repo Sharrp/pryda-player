@@ -139,8 +139,8 @@ struct AudioFileDisplayTests {
         #expect(file.displayArtistEventName == "Eric Prydz • ER25/2")
     }
 
-    @Test("Finds playback context in nested folder")
-    func findsPlaybackContextInNestedFolder() {
+    @Test("Finds a file in a nested folder")
+    func findsFileInNestedFolder() {
         let first = AudioFile.make(
             url: URL(fileURLWithPath: "/tmp/Pryda/1 - First.mp3"),
             parserPath: "Pryda/1 - First.mp3",
@@ -169,10 +169,8 @@ struct AudioFileDisplayTests {
             files: []
         )
 
-        let context = folder.playbackContext(forFileID: second.id)
-
-        #expect(context?.file == second)
-        #expect(context?.folderFiles == [first, second])
+        #expect(folder.file(withID: second.id) == second)
+        #expect(folder.file(withID: "missing") == nil)
     }
 
     @MainActor

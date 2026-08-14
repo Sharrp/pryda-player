@@ -5,19 +5,22 @@ struct BrowseView: View {
     let fileScanner: FileScanner
     let audioEngine: AudioEngine
     let histogramLibrary: HistogramLibrary
+    let listing: LibraryListing
     @Binding var releaseFilter: LibraryFilter.Release
+    @Binding var grouping: LibraryGrouping
     var bottomInset: CGFloat = 0
     var onFirstPlaybackStarted: () -> Void = {}
 
     var body: some View {
         Group {
-            if let rootFolder = fileScanner.rootFolder {
+            if fileScanner.rootFolder != nil {
                 LibraryListView(
-                    folder: rootFolder,
+                    listing: listing,
                     artworkURL: fileScanner.cachedCoverArtURL,
                     audioEngine: audioEngine,
                     histogramLibrary: histogramLibrary,
                     releaseFilter: $releaseFilter,
+                    grouping: $grouping,
                     bottomInset: bottomInset,
                     onFirstPlaybackStarted: onFirstPlaybackStarted
                 )
@@ -46,34 +49,27 @@ struct BrowseView: View {
 }
 
 private struct LibraryListView: View {
-    let folder: Folder
+    let listing: LibraryListing
     let artworkURL: URL?
     let audioEngine: AudioEngine
     let histogramLibrary: HistogramLibrary
     @Binding var releaseFilter: LibraryFilter.Release
+    @Binding var grouping: LibraryGrouping
     let bottomInset: CGFloat
     let onFirstPlaybackStarted: () -> Void
 
-    private var filter: LibraryFilter {
-        LibraryFilter(release: releaseFilter)
-    }
-
-    private var visibleFiles: [AudioFile] {
-        filter.apply(to: folder.allSortedFiles)
-    }
-
-    private var trackSections: [TrackSection] {
-        TrackSection.group(files: visibleFiles)
+    private var isFilterActive: Bool {
+        releaseFilter != .all
     }
 
     var body: some View {
         List {
             Section {
-                if trackSections.isEmpty {
+                if listing.isEmpty {
                     ContentUnavailableView(
                         "No tracks here",
                         systemImage: "music.note.list",
-                        description: Text(filter.isActive
+                        description: Text(isFilterActive
                                           ? "No tracks match the current filter. Try widening it."
                                           : "This library is empty. A bold artistic choice, but not very playable.")
                     )
@@ -84,16 +80,16 @@ private struct LibraryListView: View {
             }
             .sectionIndexLabel(nil)
 
-            ForEach(trackSections) { trackSection in
+            ForEach(listing.sections) { section in
                 Section {
-                    ForEach(trackSection.files) { file in
+                    ForEach(section.files) { file in
                         Button {
-                            Task {
-                                let shouldPresentNowPlaying = !audioEngine.isPlaying
-                                await audioEngine.play(file: file, within: visibleFiles, artworkURL: artworkURL)
-                                if shouldPresentNowPlaying {
-                                    onFirstPlaybackStarted()
+                            start {
+                                // Episodes are numbered in a deliberate order, so playing one drops out of shuffle.
+                                if grouping == .bySource {
+                                    audioEngine.setShuffleEnabled(false)
                                 }
+                                await audioEngine.play(file: file, within: listing.orderedFiles, artworkURL: artworkURL)
                             }
                         } label: {
                             AudioFileRow(file: file)
@@ -104,9 +100,9 @@ private struct LibraryListView: View {
                         }
                     }
                 } header: {
-                    Text(trackSection.title)
+                    Text(section.title)
                 }
-                .sectionIndexLabel(trackSection.title)
+                .sectionIndexLabel(section.indexLabel)
             }
         }
         .listSectionIndexVisibility(.visible)
@@ -119,12 +115,17 @@ private struct LibraryListView: View {
     }
 
     private var tracksHeader: some View {
-        HStack {
-            Text("Tracks")
-
-            Spacer()
+        HStack(spacing: 14) {
+            Spacer(minLength: 8)
 
             Menu {
+                Picker("Group", selection: $grouping) {
+                    ForEach(LibraryGrouping.allCases) { option in
+                        Text(option.label).tag(option)
+                    }
+                }
+                .pickerStyle(.inline)
+
                 Picker("Release", selection: $releaseFilter) {
                     ForEach(LibraryFilter.Release.allCases) { option in
                         Text(option.label).tag(option)
@@ -133,7 +134,7 @@ private struct LibraryListView: View {
                 .pickerStyle(.inline)
             } label: {
                 HStack(spacing: 6) {
-                    Text(releaseFilter.label)
+                    Text(menuSummary)
                         .lineLimit(1)
                         .truncationMode(.middle)
                         .textCase(nil)
@@ -146,42 +147,19 @@ private struct LibraryListView: View {
             .buttonStyle(.plain)
         }
     }
-}
 
-private struct TrackSection: Identifiable {
-    let title: String
-    let files: [AudioFile]
-
-    var id: String { title }
-
-    static func group(files: [AudioFile]) -> [TrackSection] {
-        Dictionary(grouping: files, by: sectionTitle)
-            .map { title, files in
-                TrackSection(title: title, files: files)
-            }
-            .sorted { lhs, rhs in
-                if lhs.title == "#" {
-                    return false
-                }
-                if rhs.title == "#" {
-                    return true
-                }
-
-                return lhs.title.localizedCaseInsensitiveCompare(rhs.title) == .orderedAscending
-            }
+    private var menuSummary: String {
+        isFilterActive ? "\(grouping.label) · \(releaseFilter.label)" : grouping.label
     }
 
-    private static func sectionTitle(for file: AudioFile) -> String {
-        guard let firstScalar = file.titleName.trimmingCharacters(in: .whitespacesAndNewlines).unicodeScalars.first else {
-            return "#"
+    private func start(_ operation: @escaping () async -> Void) {
+        Task {
+            let shouldPresentNowPlaying = !audioEngine.isPlaying
+            await operation()
+            if shouldPresentNowPlaying {
+                onFirstPlaybackStarted()
+            }
         }
-
-        let firstCharacter = String(firstScalar).uppercased()
-        guard firstCharacter.range(of: #"^[A-Z]$"#, options: .regularExpression) != nil else {
-            return "#"
-        }
-
-        return firstCharacter
     }
 }
 
@@ -196,14 +174,14 @@ private struct AudioFileRow: View {
                 .lineLimit(1)
                 .truncationMode(.tail)
 
-            HStack(alignment: .firstTextBaseline, spacing: 12) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Text(file.displayArtistEventName)
                     .font(.subheadline)
                     .foregroundStyle(PrydaTheme.inkDim)
                     .lineLimit(1)
                     .truncationMode(.tail)
 
-                Spacer(minLength: 12)
+                Spacer(minLength: 10)
 
                 Text(durationLabel)
                     .font(.caption.monospacedDigit())
