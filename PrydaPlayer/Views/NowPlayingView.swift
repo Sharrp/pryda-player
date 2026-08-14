@@ -36,7 +36,13 @@ struct NowPlayingView: View {
             PrydaTheme.background
                 .ignoresSafeArea()
 
-            AnimatedSphereView(palette: playerPalette, isPlaying: audioEngine.isPlaying, isDimmed: isScrubbing)
+            AnimatedSphereView(
+                palette: playerPalette,
+                isPlaying: audioEngine.isPlaying,
+                isDimmed: isScrubbing,
+                beatMap: histogramLibrary.currentBeatMap,
+                clock: audioEngine.playbackClock
+            )
                 .opacity(isScrubbing ? 0.4 : 1)
                 .ignoresSafeArea()
 
@@ -112,8 +118,12 @@ struct NowPlayingView: View {
 
             Spacer(minLength: 0)
 
-            Color.clear
-                .frame(width: 36, height: 36)
+            Group {
+                if histogramLibrary.isAnalysingCurrentTrack {
+                    BeatAnalysisIndicator(color: secondaryTextColor)
+                }
+            }
+            .frame(width: 36, height: 36)
         }
         .overlay {
             if let queueLabel {
@@ -195,7 +205,7 @@ struct NowPlayingView: View {
             }
             .popover(isPresented: $isPresentingTrackDetails) {
                 if let file = audioEngine.currentFile {
-                    TrackDetailsPopover(file: file)
+                    TrackDetailsPopover(file: file, beatMap: histogramLibrary.currentBeatMap)
                         .presentationCompactAdaptation(.popover)
                 }
             }
@@ -217,12 +227,31 @@ struct NowPlayingView: View {
 }
 
 /// Debug readout for how the filename parser and `released.txt` classified the current track.
+/// Quiet "still working out the beat" hint. The sphere drifts until analysis lands, so without
+/// this there is no way to tell a melodic section from an unanalysed one.
+private struct BeatAnalysisIndicator: View {
+    let color: Color
+    @State private var isPulsing = false
+
+    var body: some View {
+        Circle()
+            .fill(color)
+            .frame(width: 5, height: 5)
+            .opacity(isPulsing ? 0.85 : 0.2)
+            .animation(.easeInOut(duration: 0.9).repeatForever(autoreverses: true), value: isPulsing)
+            .onAppear { isPulsing = true }
+            .accessibilityLabel("Analysing beat")
+    }
+}
+
 private struct TrackDetailsPopover: View {
     let file: AudioFile
+    let beatMap: TrackBeatMap?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             row("Released", file.isReleased ? "yes" : "no")
+            row("Tempo", beatMap.map { String(format: "%.2f BPM", $0.bpm) } ?? "not analysed")
             row("Artist", file.artistName ?? "—")
             row("Title", file.titleName)
             row("Source", file.eventName ?? "—")
@@ -547,6 +576,8 @@ private struct AnimatedSphereView: View {
     let palette: PrydaPalette
     let isPlaying: Bool
     let isDimmed: Bool
+    let beatMap: TrackBeatMap?
+    let clock: PlaybackClock
     private let mesh = IcosphereMesh.make(subdivision: WireframeSphereParameters.meshSubdivision)
     @State private var pulseMotion = WireframePulseMotionState()
 
@@ -562,7 +593,14 @@ private struct AnimatedSphereView: View {
                     let center = CGPoint(x: size.width / 2, y: size.height * WireframeSphereParameters.verticalPosition)
                     let dim = isDimmed ? 0.4 : 1
 
-                    drawHalo(in: canvasContext, size: size, center: center, scale: scale, dim: dim)
+                    drawHalo(
+                        in: canvasContext,
+                        size: size,
+                        center: center,
+                        scale: scale,
+                        dim: dim,
+                        dream: pulseMotion.dreamAmount
+                    )
                 }
             }
             TimelineView(.animation(minimumInterval: 1.0 / 30.0)) { context in
@@ -571,6 +609,26 @@ private struct AnimatedSphereView: View {
                     let scale = min(size.width, size.height) * 0.46 * WireframeSphereParameters.scale
                     let center = CGPoint(x: size.width / 2, y: size.height * WireframeSphereParameters.verticalPosition)
                     let dim = isDimmed ? 0.4 : 1
+                    let hostTime = context.date.timeIntervalSinceReferenceDate
+
+                    let dream = pulseMotion.dreamAmount
+                    if dream > 0.01 {
+                        // Melodic: a soft bloom under the crisp lines, plus drifting sparks.
+                        var glow = canvasContext
+                        glow.addFilter(.blur(radius: 9))
+                        glow.opacity = 0.55 * dream
+                        drawWireframe(in: glow, matrix: matrix, center: center, scale: scale, dim: dim)
+
+                        drawSparks(
+                            in: canvasContext,
+                            matrix: matrix,
+                            center: center,
+                            scale: scale,
+                            dim: dim,
+                            hostTime: hostTime,
+                            dream: dream
+                        )
+                    }
 
                     drawWireframe(
                         in: canvasContext,
@@ -580,28 +638,36 @@ private struct AnimatedSphereView: View {
                         dim: dim
                     )
                 }
-                .onAppear {
-                    pulseMotion.initialize(isPlaying: isPlaying, now: context.date.timeIntervalSinceReferenceDate)
-                }
                 .onChange(of: context.date) { _, newDate in
-                    pulseMotion.advance(to: newDate.timeIntervalSinceReferenceDate)
+                    let hostTime = newDate.timeIntervalSinceReferenceDate
+                    pulseMotion.advance(
+                        hostTime: hostTime,
+                        trackTime: clock.trackTime(at: hostTime),
+                        beatMap: beatMap,
+                        isPlaying: isPlaying
+                    )
                 }
             }
             .scaleEffect(sphereScale)
             .animation(PrydaMotion.playerState, value: sphereScale)
         }
-        .onAppear {
-            pulseMotion.initialize(isPlaying: isPlaying, now: Date.timeIntervalSinceReferenceDate)
-        }
-        .onChange(of: isPlaying) { _, playing in
-            pulseMotion.setPlaying(playing, now: Date.timeIntervalSinceReferenceDate)
-        }
     }
 
-    private func drawHalo(in context: GraphicsContext, size: CGSize, center: CGPoint, scale: CGFloat, dim: Double) {
+    private func drawHalo(
+        in context: GraphicsContext,
+        size: CGSize,
+        center: CGPoint,
+        scale: CGFloat,
+        dim: Double,
+        dream: Double
+    ) {
+        // Melodic sections get a wider, slightly lifted halo, arriving with the dream ramp. Beat
+        // sections get none of it — brightness pulsing on every beat reads as strobing.
+        let lift = 0.06 * dream
+        let reach: CGFloat = 2 + 0.6 * dream
         let gradient = Gradient(stops: [
-            .init(color: palette.halo.opacity(0.16 * dim), location: 0),
-            .init(color: palette.halo.opacity(0.12 * dim), location: 0.45),
+            .init(color: palette.halo.opacity((0.16 + lift) * dim), location: 0),
+            .init(color: palette.halo.opacity((0.12 + lift * 0.6) * dim), location: 0.45),
             .init(color: palette.halo.opacity(0), location: 1)
         ])
         context.fill(
@@ -610,9 +676,54 @@ private struct AnimatedSphereView: View {
                 gradient,
                 center: center,
                 startRadius: scale * 0.15,
-                endRadius: scale * 2
+                endRadius: scale * reach
             )
         )
+    }
+
+    /// Motes orbiting just outside the mesh, twinkling on their own cycles.
+    private func drawSparks(
+        in context: GraphicsContext,
+        matrix: Matrix3,
+        center: CGPoint,
+        scale: CGFloat,
+        dim: Double,
+        hostTime: TimeInterval,
+        dream: Double
+    ) {
+        var sparkContext = context
+        sparkContext.addFilter(.blur(radius: 1.6))
+
+        for index in 0..<WireframeSphereParameters.sparkCount {
+            let u = seededUnit(seed: index * 7 + 1) * 2 - 1
+            let theta = seededUnit(seed: index * 7 + 2) * Double.pi * 2
+            let radius = sqrt(max(0, 1 - u * u))
+            let orbit = 1.12 + seededUnit(seed: index * 7 + 3) * 0.34
+            let point = matrix.applying(to: Vector3(
+                x: radius * cos(theta) * orbit,
+                y: u * orbit,
+                z: radius * sin(theta) * orbit
+            ))
+
+            let rate = 0.35 + seededUnit(seed: index * 7 + 4) * 0.6
+            let phase = seededUnit(seed: index * 7 + 5) * Double.pi * 2
+            let twinkle = pow((sin(hostTime * rate + phase) + 1) / 2, 3)
+            let depth = smoothstep((point.z + 1) * 0.5)
+            let alpha = twinkle * (0.25 + 0.75 * depth) * dim * dream
+            guard alpha > 0.03 else { continue }
+
+            let dotSize = 1.6 + 2.6 * twinkle
+            let position = projectedPoint(point, center: center, scale: scale)
+            sparkContext.fill(
+                Path(ellipseIn: CGRect(
+                    x: position.x - dotSize / 2,
+                    y: position.y - dotSize / 2,
+                    width: dotSize,
+                    height: dotSize
+                )),
+                with: .color(palette.accentSecondary.opacity(alpha))
+            )
+        }
     }
 
     private func drawWireframe(
@@ -684,10 +795,13 @@ private enum WireframeSphereParameters {
     static let meshSubdivision = 2
     static let lineWidth: CGFloat = 1.3
     static let vertexDot: CGFloat = 5.2
-    static let bpm: Double = 127
-    static let beatsPerAxisChange = 5
+    static let beatsPerAxisChange = 8
     static let pulseStepRadians = 23 * Double.pi / 180
     static let pulseDuration: TimeInterval = 0.235
+    /// Slow enough that a nine-minute breakdown never feels like it is spinning.
+    static let fluidRadiansPerSecond = 5.5 * Double.pi / 180
+    static let sparkCount = 16
+    static let dreamFadeInSeconds: Double = 2.2
     static let verticalPosition: CGFloat = 0.445
     static let scale: CGFloat = 0.97
 }
@@ -846,84 +960,143 @@ private struct IcosphereMesh: Sendable {
 }
 
 private struct WireframePulseMotionState {
+    /// The sphere steps on the beat above `driveEnter` and drifts below `driveExit`. The switch
+    /// is instant either way — a drop should land, not fade in — but the gap keeps a drive value
+    /// hovering on the line from flapping every window.
+    static let driveEnter: Float = 0.5
+    static let driveExit: Float = 0.35
+
+    private(set) var isStepping = false
+    /// 0 = no dream treatment, 1 = full. Eases in over `dreamFadeInSeconds`, cuts to 0 instantly
+    /// when the beat returns — a drop should land, but arriving in a breakdown should not slam.
+    private(set) var dreamAmount: Double = 0
     private var committed = Matrix3.identity
     private var axis = Vector3(x: 0.18, y: 0.91, z: 0.37).normalized
     private var beatCount = 0
-    private var nextBeatReferenceTime: TimeInterval?
     private var activePulse: WireframePulse?
-    private var isPlaying = false
+    private var lastBeatIndex: Int?
+    private var lastHostTime: TimeInterval?
+    private var fluidAngle: Double = 0
+    private var fluidAxisPhase: Double = 0
 
     var displayMatrix: Matrix3 {
-        guard let activePulse else {
-            return committed
-        }
-
-        return Matrix3.axisAngle(
-            axis: activePulse.axis,
-            angle: activePulse.currentAngle
-        ).multiplied(by: committed)
-    }
-
-    mutating func initialize(isPlaying: Bool, now: TimeInterval) {
-        guard nextBeatReferenceTime == nil else { return }
-
-        self.isPlaying = isPlaying
-        nextBeatReferenceTime = now
-    }
-
-    mutating func setPlaying(_ isPlaying: Bool, now: TimeInterval) {
-        guard self.isPlaying != isPlaying else { return }
-
-        if !isPlaying, let activePulse {
-            committed = Matrix3.axisAngle(
-                axis: activePulse.axis,
-                angle: activePulse.currentAngle
-            ).multiplied(by: committed)
-            self.activePulse = nil
-        }
-
-        self.isPlaying = isPlaying
-        nextBeatReferenceTime = now
-    }
-
-    mutating func advance(to now: TimeInterval) {
-        guard isPlaying else { return }
-
-        let beatPeriod = 60 / WireframeSphereParameters.bpm
-        var nextBeat = nextBeatReferenceTime ?? now
-
-        while now >= nextBeat {
-            if let activePulse {
-                committed = Matrix3.axisAngle(
-                    axis: activePulse.axis,
-                    angle: WireframeSphereParameters.pulseStepRadians
-                ).multiplied(by: committed)
-                self.activePulse = nil
+        if isStepping {
+            guard let activePulse else {
+                return committed
             }
 
+            return Matrix3.axisAngle(axis: activePulse.axis, angle: activePulse.currentAngle)
+                .multiplied(by: committed)
+        }
+
+        return Matrix3.axisAngle(axis: fluidAxis, angle: fluidAngle).multiplied(by: committed)
+    }
+
+    /// A slowly wandering axis, so continuous rotation never looks like a spinning globe.
+    private var fluidAxis: Vector3 {
+        Vector3(
+            x: sin(fluidAxisPhase * 0.37) * 0.55,
+            y: 0.82 + sin(fluidAxisPhase * 0.21) * 0.18,
+            z: cos(fluidAxisPhase * 0.29) * 0.55
+        ).normalized
+    }
+
+    mutating func advance(
+        hostTime: TimeInterval,
+        trackTime: TimeInterval,
+        beatMap: TrackBeatMap?,
+        isPlaying: Bool
+    ) {
+        let elapsed = min(max(hostTime - (lastHostTime ?? hostTime), 0), 0.25)
+        lastHostTime = hostTime
+
+        guard isPlaying else {
+            return
+        }
+
+        // No analysis for this position yet: drift rather than step to a tempo we would only be
+        // guessing. A provisional map covers only its prefix, so seeking past it must fall back.
+        let analysed = beatMap.map { $0.covers(trackTime) } ?? false
+        let drive = analysed ? (beatMap?.drive(at: trackTime) ?? 0) : 0
+        let shouldStep = analysed && (isStepping ? drive >= Self.driveExit : drive >= Self.driveEnter)
+
+        if shouldStep != isStepping {
+            commitCurrentRotation()
+            isStepping = shouldStep
+            lastBeatIndex = nil
+            if shouldStep {
+                dreamAmount = 0
+            }
+        }
+
+        if isStepping {
+            advanceStepped(hostTime: hostTime, trackTime: trackTime, beatMap: beatMap)
+        } else {
+            fluidAngle += elapsed * WireframeSphereParameters.fluidRadiansPerSecond
+            fluidAxisPhase += elapsed
+            dreamAmount = min(dreamAmount + elapsed / WireframeSphereParameters.dreamFadeInSeconds, 1)
+        }
+    }
+
+    private mutating func advanceStepped(
+        hostTime: TimeInterval,
+        trackTime: TimeInterval,
+        beatMap: TrackBeatMap?
+    ) {
+        guard let beatMap, let beatIndex = beatMap.beatIndex(at: trackTime) else {
+            return
+        }
+
+        // Aim at the *next* beat and start early enough that the rotation decelerates to rest
+        // exactly as the beat lands, rather than starting to move once it has already passed.
+        let targetBeat = beatIndex + 1
+        guard beatMap.beats.indices.contains(targetBeat) else {
+            return
+        }
+
+        let untilBeat = beatMap.beats[targetBeat] - trackTime
+        if targetBeat != lastBeatIndex, untilBeat <= WireframeSphereParameters.pulseDuration {
+            if activePulse != nil {
+                commitCurrentRotation()
+            }
+
+            // A new axis every two bars: often enough to stay alive, rarely enough to feel phrased.
             if beatCount % WireframeSphereParameters.beatsPerAxisChange == 0 {
                 axis = deterministicAxis(seed: beatCount / WireframeSphereParameters.beatsPerAxisChange)
             }
 
-            activePulse = WireframePulse(axis: axis, startReferenceTime: nextBeat, now: now)
+            let elapsedIntoPulse = max(WireframeSphereParameters.pulseDuration - untilBeat, 0)
+            activePulse = WireframePulse(
+                axis: axis,
+                startReferenceTime: hostTime - elapsedIntoPulse,
+                now: hostTime
+            )
             beatCount += 1
-            nextBeat += beatPeriod
+            lastBeatIndex = targetBeat
         }
 
-        if var activePulse {
-            activePulse.update(now: now)
-            if activePulse.progress >= 1 {
-                committed = Matrix3.axisAngle(
-                    axis: activePulse.axis,
-                    angle: WireframeSphereParameters.pulseStepRadians
-                ).multiplied(by: committed)
-                self.activePulse = nil
+        if var pulse = activePulse {
+            pulse.update(now: hostTime)
+            if pulse.progress >= 1 {
+                commitCurrentRotation()
             } else {
-                self.activePulse = activePulse
+                activePulse = pulse
             }
         }
 
-        nextBeatReferenceTime = nextBeat
+    }
+
+    private mutating func commitCurrentRotation() {
+        if let activePulse {
+            committed = Matrix3.axisAngle(axis: activePulse.axis, angle: activePulse.currentAngle)
+                .multiplied(by: committed)
+            self.activePulse = nil
+        }
+
+        if fluidAngle != 0 {
+            committed = Matrix3.axisAngle(axis: fluidAxis, angle: fluidAngle).multiplied(by: committed)
+            fluidAngle = 0
+        }
     }
 
     private func deterministicAxis(seed: Int) -> Vector3 {
@@ -937,11 +1110,11 @@ private struct WireframePulseMotionState {
             z: radius * sin(theta)
         ).normalized
     }
+}
 
-    private func seededUnit(seed: Int) -> Double {
-        let value = sin(Double(seed * 12_989 + 91_337)) * 43_758.5453
-        return value - floor(value)
-    }
+private func seededUnit(seed: Int) -> Double {
+    let value = sin(Double(seed * 12_989 + 91_337)) * 43_758.5453
+    return value - floor(value)
 }
 
 private struct WireframePulse {

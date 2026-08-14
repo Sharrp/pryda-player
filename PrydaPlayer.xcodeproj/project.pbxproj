@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		097894A925C3C73E176C97B1 /* BeatAnalyzer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 08CB61C6C70D79646C089428 /* BeatAnalyzer.swift */; };
 		0B3ECF82BA7EB38C5C88D60B /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 261D63ECE5F6C01E473DE5D3 /* Assets.xcassets */; };
 		139110F325FE9F85F09712F4 /* FileScanner.swift in Sources */ = {isa = PBXBuildFile; fileRef = BE804D5276DF766E9E5FF369 /* FileScanner.swift */; };
 		3EA2C158672F2716E4C80CEB /* FolderAccess.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3B073D587066736366A2353E /* FolderAccess.swift */; };
@@ -25,8 +26,10 @@
 		90D3452B03364DB0F14ED792 /* BrowseView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC6FF098D89EF6ED684211FE /* BrowseView.swift */; };
 		97C665FB104A310F14706FDC /* PrydaTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9CD0DD34D02F8BA2E71835EC /* PrydaTheme.swift */; };
 		9E1CBA7774F9E31160285BFE /* MiniPlayerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7C6B7508FB74889C80F6F959 /* MiniPlayerView.swift */; };
+		A939C47B272CAF90C15799BA /* BeatAnalyzerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7AD3DC9D5F9192DDDE5C7312 /* BeatAnalyzerTests.swift */; };
 		B1DA0BDC0275CA0B5A76B7FD /* FilenameParserTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2722B16F23017B8625F398A7 /* FilenameParserTests.swift */; };
 		BC7D372FEA03E2C73AC41D52 /* PrydaPlayerApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0DCF04097C2E53D9D7DB0B11 /* PrydaPlayerApp.swift */; };
+		BF5CEC8F02F4804E0078F333 /* TrackBeatMap.swift in Sources */ = {isa = PBXBuildFile; fileRef = 002F98778879FC4E4AC7F372 /* TrackBeatMap.swift */; };
 		C620EF0CBB33A0863AD11022 /* LibraryFilter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 025D752964402A89FDB52344 /* LibraryFilter.swift */; };
 		CC7E65075F3993F15917EBAC /* AutoScrollingText.swift in Sources */ = {isa = PBXBuildFile; fileRef = 64DF92E706F8D2B183CD2B3A /* AutoScrollingText.swift */; };
 		D17FC074D7786504A7B18377 /* AudioFile.swift in Sources */ = {isa = PBXBuildFile; fileRef = 054716B0241107823C708FE3 /* AudioFile.swift */; };
@@ -50,8 +53,10 @@
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
+		002F98778879FC4E4AC7F372 /* TrackBeatMap.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrackBeatMap.swift; sourceTree = "<group>"; };
 		025D752964402A89FDB52344 /* LibraryFilter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryFilter.swift; sourceTree = "<group>"; };
 		054716B0241107823C708FE3 /* AudioFile.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioFile.swift; sourceTree = "<group>"; };
+		08CB61C6C70D79646C089428 /* BeatAnalyzer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BeatAnalyzer.swift; sourceTree = "<group>"; };
 		0DCF04097C2E53D9D7DB0B11 /* PrydaPlayerApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PrydaPlayerApp.swift; sourceTree = "<group>"; };
 		155C3DDD0A1629138EE17350 /* Formatting.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Formatting.swift; sourceTree = "<group>"; };
 		190182496F3EC1AB7D83573D /* PrydaPlayer.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = PrydaPlayer.entitlements; sourceTree = "<group>"; };
@@ -67,6 +72,7 @@
 		5D5371D52D1143ABB631E564 /* StatsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StatsView.swift; sourceTree = "<group>"; };
 		64DF92E706F8D2B183CD2B3A /* AutoScrollingText.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AutoScrollingText.swift; sourceTree = "<group>"; };
 		66F4D37B3816F2A0F0C68C3E /* FilenameParser.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FilenameParser.swift; sourceTree = "<group>"; };
+		7AD3DC9D5F9192DDDE5C7312 /* BeatAnalyzerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BeatAnalyzerTests.swift; sourceTree = "<group>"; };
 		7C6B7508FB74889C80F6F959 /* MiniPlayerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MiniPlayerView.swift; sourceTree = "<group>"; };
 		82E59E7F26ECE0F762939961 /* PlaybackStatsTracker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlaybackStatsTracker.swift; sourceTree = "<group>"; };
 		888D6885CB044FF37EC692E9 /* AppLogger.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppLogger.swift; sourceTree = "<group>"; };
@@ -92,6 +98,7 @@
 			children = (
 				888D6885CB044FF37EC692E9 /* AppLogger.swift */,
 				CA71834BDA44B73E731963E0 /* AudioEngine.swift */,
+				08CB61C6C70D79646C089428 /* BeatAnalyzer.swift */,
 				BE804D5276DF766E9E5FF369 /* FileScanner.swift */,
 				3B073D587066736366A2353E /* FolderAccess.swift */,
 				A4FCDBF7C2F2CDD113932B33 /* HistogramLibrary.swift */,
@@ -153,6 +160,7 @@
 				025D752964402A89FDB52344 /* LibraryFilter.swift */,
 				CD23B07444D1A474A1CB9132 /* LibraryListing.swift */,
 				352ADD76818E5B2BC3D9BA68 /* ReleasedManifest.swift */,
+				002F98778879FC4E4AC7F372 /* TrackBeatMap.swift */,
 				B4AE7624BC8672FDE90C96E2 /* TrackHistogram.swift */,
 			);
 			path = Models;
@@ -162,6 +170,7 @@
 			isa = PBXGroup;
 			children = (
 				39CA262CB054E0C4301149AA /* AudioFileDisplayTests.swift */,
+				7AD3DC9D5F9192DDDE5C7312 /* BeatAnalyzerTests.swift */,
 				2722B16F23017B8625F398A7 /* FilenameParserTests.swift */,
 				440E4AA3885CB7315DE7C623 /* LibraryListingTests.swift */,
 			);
@@ -231,6 +240,9 @@
 				BuildIndependentTargetsInParallel = YES;
 				LastUpgradeCheck = 1430;
 				TargetAttributes = {
+					61BF32CC6765C86C7DA18FDD = {
+						DevelopmentTeam = YLHBNR4ACZ;
+					};
 					6FAE467936A5CCD67C73FD58 = {
 						DevelopmentTeam = YLHBNR4ACZ;
 					};
@@ -273,6 +285,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				517431D549EB668CE334E15E /* AudioFileDisplayTests.swift in Sources */,
+				A939C47B272CAF90C15799BA /* BeatAnalyzerTests.swift in Sources */,
 				B1DA0BDC0275CA0B5A76B7FD /* FilenameParserTests.swift in Sources */,
 				F7CF43C03AC2CFD8B8D430D3 /* LibraryListingTests.swift in Sources */,
 			);
@@ -286,6 +299,7 @@
 				4E35578CB3AD00AABD51E34A /* AudioEngine.swift in Sources */,
 				D17FC074D7786504A7B18377 /* AudioFile.swift in Sources */,
 				CC7E65075F3993F15917EBAC /* AutoScrollingText.swift in Sources */,
+				097894A925C3C73E176C97B1 /* BeatAnalyzer.swift in Sources */,
 				90D3452B03364DB0F14ED792 /* BrowseView.swift in Sources */,
 				47CCE89579D3F4375395D1ED /* ContentView.swift in Sources */,
 				139110F325FE9F85F09712F4 /* FileScanner.swift in Sources */,
@@ -307,6 +321,7 @@
 				6E62A0B7314F4F0D549EEEDF /* SettingsView.swift in Sources */,
 				3EB410664CD035E2EF083D61 /* StatsStore.swift in Sources */,
 				4C0D13BD89CFBEEE68989284 /* StatsView.swift in Sources */,
+				BF5CEC8F02F4804E0078F333 /* TrackBeatMap.swift in Sources */,
 				E9AA86CD7D6F93AD88DE037C /* TrackHistogram.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -357,7 +372,7 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				COPY_PHASE_STRIP = NO;
 				DEBUG_INFORMATION_FORMAT = dwarf;
-				DEVELOPMENT_TEAM = "";
+				DEVELOPMENT_TEAM = YLHBNR4ACZ;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
 				ENABLE_TESTABILITY = YES;
 				GCC_C_LANGUAGE_STANDARD = gnu11;
@@ -417,7 +432,6 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				BUNDLE_LOADER = "$(TEST_HOST)";
-				DEVELOPMENT_TEAM = YLHBNR4ACZ;
 				GENERATE_INFOPLIST_FILE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -459,7 +473,6 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				BUNDLE_LOADER = "$(TEST_HOST)";
-				DEVELOPMENT_TEAM = YLHBNR4ACZ;
 				GENERATE_INFOPLIST_FILE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -508,7 +521,7 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				COPY_PHASE_STRIP = NO;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
-				DEVELOPMENT_TEAM = "";
+				DEVELOPMENT_TEAM = YLHBNR4ACZ;
 				ENABLE_NS_ASSERTIONS = NO;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
 				GCC_C_LANGUAGE_STANDARD = gnu11;

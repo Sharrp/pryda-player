@@ -4,6 +4,22 @@ import Observation
 import OSLog
 import UIKit
 
+/// Playback position that the renderer can extrapolate between the engine's once-a-second updates.
+/// Beat-locked animation needs sub-frame accuracy, which polling `currentTime` cannot give.
+struct PlaybackClock: Equatable, Sendable {
+    var anchorTrackTime: TimeInterval = 0
+    var anchorHostTime: TimeInterval = 0
+    var isPlaying = false
+
+    func trackTime(at hostTime: TimeInterval) -> TimeInterval {
+        guard isPlaying else {
+            return anchorTrackTime
+        }
+
+        return anchorTrackTime + max(0, hostTime - anchorHostTime)
+    }
+}
+
 @MainActor
 @Observable
 final class AudioEngine {
@@ -14,6 +30,7 @@ final class AudioEngine {
     var errorMessage: String?
     var artworkURL: URL?
     var shuffleEnabled = false
+    private(set) var playbackClock = PlaybackClock()
 
     private let player = AVQueuePlayer()
     private let playbackSession = PlaybackSessionStore()
@@ -127,6 +144,7 @@ final class AudioEngine {
         refreshCurrentTimeFromPlayer()
         player.pause()
         isPlaying = false
+        syncPlaybackClock()
         statsTracker.setPlaying(false, position: currentTime)
         persistLaunchPlaybackPosition()
         updateNowPlayingInfo()
@@ -136,6 +154,7 @@ final class AudioEngine {
         AppLogger.audio.info("Resuming playback")
         player.play()
         isPlaying = true
+        syncPlaybackClock()
         statsTracker.setPlaying(true, position: currentTime)
         updateNowPlayingInfo()
     }
@@ -190,6 +209,7 @@ final class AudioEngine {
         let bounded = max(0, min(seconds, duration.isZero ? seconds : duration))
         player.seek(to: CMTime(seconds: bounded, preferredTimescale: 600))
         currentTime = bounded
+        syncPlaybackClock()
         if suppressSeekStat {
             statsTracker.tick(position: bounded)
         } else {
@@ -320,6 +340,7 @@ final class AudioEngine {
             AppLogger.audio.info("Playback queue restored paused")
         }
         isHandlingDeliberateTransition = false
+        syncPlaybackClock()
         updateCurrentItemState()
         updateNowPlayingInfo()
     }
@@ -415,6 +436,7 @@ final class AudioEngine {
                     ? self.player.currentItem?.duration.seconds ?? 0
                     : (self.currentFile?.duration ?? 0)
                 self.isPlaying = self.player.timeControlStatus == .playing
+                self.syncPlaybackClock()
                 self.statsTracker.setPlaying(self.isPlaying, position: self.currentTime)
                 self.persistLaunchPlaybackPosition()
                 self.updateNowPlayingInfo()
@@ -548,6 +570,18 @@ final class AudioEngine {
         }
 
         MPNowPlayingInfoCenter.default().nowPlayingInfo = nowPlayingInfo
+    }
+
+    private func syncPlaybackClock() {
+        // `currentTime` is the position the player has decoded to, not what is coming out of the
+        // speaker — the output buffer runs ahead. Beat-locked visuals have to follow what is
+        // heard, so back the anchor off by the session's reported output latency.
+        let outputLatency = AVAudioSession.sharedInstance().outputLatency
+        playbackClock = PlaybackClock(
+            anchorTrackTime: max(currentTime - outputLatency, 0),
+            anchorHostTime: Date.timeIntervalSinceReferenceDate,
+            isPlaying: isPlaying
+        )
     }
 
     private func refreshCurrentTimeFromPlayer() {

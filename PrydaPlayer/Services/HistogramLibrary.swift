@@ -56,6 +56,18 @@ final class HistogramLibrary {
 
     var currentTrackState: CurrentTrackState = .idle
     private(set) var indexProgress = IndexProgress()
+    /// Beat grid for the track playing now, once analysis has produced one.
+    private(set) var currentBeatMap: TrackBeatMap?
+
+    /// True while the playing track has no beat grid yet but work for it is in flight or queued.
+    var isAnalysingCurrentTrack: Bool {
+        guard let currentFile, currentBeatMap == nil else {
+            return false
+        }
+
+        return activeJob?.file.id == currentFile.id || queue.contains { $0.file.id == currentFile.id }
+    }
+    private var beatMaps: [String: TrackBeatMap] = [:]
 
     private let worker = HistogramWorker()
     private var mediaRootURL: URL?
@@ -75,6 +87,8 @@ final class HistogramLibrary {
             currentTrackState = .idle
             queue.removeAll()
             entryStates.removeAll()
+            beatMaps.removeAll()
+            currentBeatMap = nil
             indexProgress = IndexProgress()
             activeTask?.cancel()
             activeTask = nil
@@ -94,6 +108,8 @@ final class HistogramLibrary {
 
             queue.removeAll()
             entryStates.removeAll()
+            beatMaps.removeAll()
+            currentBeatMap = nil
             indexProgress = IndexProgress()
             activeTask?.cancel()
             activeTask = nil
@@ -124,8 +140,11 @@ final class HistogramLibrary {
 
         guard let file else {
             currentTrackState = .idle
+            currentBeatMap = nil
             return
         }
+
+        currentBeatMap = beatMaps[file.id]
 
         if case .ready(let histogram)? = entryStates[file.id] {
             currentTrackState = .ready(histogram)
@@ -216,6 +235,17 @@ final class HistogramLibrary {
             currentTrackState = .loading
         }
 
+        // The beat grid can be derived from the opening minutes, so publish it as soon as enough
+        // audio has been read instead of making the listener wait for the whole file to decode.
+        let onPartialBeatMap: @Sendable (TrackBeatMap) -> Void = { beatMap in
+            Task { @MainActor in
+                guard self.currentFile?.id == job.file.id, self.currentBeatMap == nil else {
+                    return
+                }
+                self.currentBeatMap = beatMap
+            }
+        }
+
         let onProgress: @Sendable (Double) -> Void = { fraction in
             Task { @MainActor in
                 guard self.activeJob?.file.id == job.file.id else {
@@ -234,14 +264,15 @@ final class HistogramLibrary {
                     return
                 }
 
-                let histogram = try await worker.loadOrGenerateHistogram(
+                let analysis = try await worker.loadOrGenerateAnalysis(
                     for: job.file,
                     mediaRootURL: mediaRootURL,
-                    onProgress: onProgress
+                    onProgress: onProgress,
+                    onPartialBeatMap: job.priority == .currentTrack ? onPartialBeatMap : nil
                 )
 
                 await MainActor.run {
-                    self.finish(job: job, result: .success(histogram))
+                    self.finish(job: job, result: .success(analysis))
                 }
             } catch is CancellationError {
                 await MainActor.run {
@@ -255,16 +286,18 @@ final class HistogramLibrary {
         }
     }
 
-    private func finish(job: Job, result: Result<TrackHistogram, Error>) {
+    private func finish(job: Job, result: Result<TrackAnalysis, Error>) {
         activeTask = nil
         activeJob = nil
         indexProgress.currentFraction = nil
 
         switch result {
-        case .success(let histogram):
-            entryStates[job.file.id] = .ready(histogram)
+        case .success(let analysis):
+            entryStates[job.file.id] = .ready(analysis.histogram)
+            beatMaps[job.file.id] = analysis.beatMap
             if currentFile?.id == job.file.id {
-                currentTrackState = .ready(histogram)
+                currentTrackState = .ready(analysis.histogram)
+                currentBeatMap = analysis.beatMap
             }
         case .failure(let error):
             entryStates[job.file.id] = .failed(Date())
@@ -327,9 +360,24 @@ final class HistogramLibrary {
     }
 }
 
+/// One decode pass yields both artifacts. They are cached separately so a change to one
+/// analysis does not throw away the other.
+struct TrackAnalysis: Sendable {
+    let histogram: TrackHistogram
+    let beatMap: TrackBeatMap?
+}
+
 private actor HistogramWorker {
     private static let cacheSchemaVersion = TrackHistogram.version
     private static let versionFileName = "cache-version.json"
+    private static let beatSchemaVersion = TrackBeatMap.version
+
+    private struct BeatCacheRecord: Codable {
+        let sourceFileSize: Int64?
+        let sourceModificationTime: TimeInterval?
+        /// Nil means "analysed, no usable beat" — cached so the decode is not repeated forever.
+        let beatMap: TrackBeatMap?
+    }
 
     enum WorkerError: LocalizedError {
         case audioTrackMissing
@@ -381,18 +429,43 @@ private actor HistogramWorker {
         return values.ubiquitousItemDownloadingStatus == .current
     }
 
-    func loadOrGenerateHistogram(
+    func loadOrGenerateAnalysis(
         for file: AudioFile,
         mediaRootURL: URL,
-        onProgress: @escaping @Sendable (Double) -> Void
-    ) async throws -> TrackHistogram {
-        if let cached = try loadCachedHistogram(for: file, mediaRootURL: mediaRootURL) {
-            return cached
+        onProgress: @escaping @Sendable (Double) -> Void,
+        onPartialBeatMap: (@Sendable (TrackBeatMap) -> Void)? = nil
+    ) async throws -> TrackAnalysis {
+        let cachedHistogram = try loadCachedHistogram(for: file, mediaRootURL: mediaRootURL)
+        let cachedBeats = try loadCachedBeatRecord(for: file, mediaRootURL: mediaRootURL)
+
+        if let cachedHistogram, let cachedBeats {
+            return TrackAnalysis(histogram: cachedHistogram, beatMap: cachedBeats.beatMap)
         }
 
-        let generated = try await generateHistogram(for: file, onProgress: onProgress)
-        try store(generated, for: file, mediaRootURL: mediaRootURL)
-        return generated
+        let decoded = try await decodeTrack(
+            for: file,
+            onProgress: onProgress,
+            onPartialBeatMap: cachedBeats == nil ? onPartialBeatMap : nil
+        )
+
+        if cachedHistogram == nil {
+            try store(decoded.histogram, for: file, mediaRootURL: mediaRootURL)
+        }
+
+        let beatMap: TrackBeatMap?
+        if let cachedBeats {
+            beatMap = cachedBeats.beatMap
+        } else {
+            beatMap = BeatAnalyzer.analyze(
+                kickEnvelope: decoded.kickEnvelope,
+                framesPerSecond: decoded.framesPerSecond,
+                duration: decoded.duration,
+                checksum: decoded.histogram.checksum
+            )
+            try storeBeatMap(beatMap, for: file, mediaRootURL: mediaRootURL)
+        }
+
+        return TrackAnalysis(histogram: cachedHistogram ?? decoded.histogram, beatMap: beatMap)
     }
 
     private func loadCachedHistogram(for file: AudioFile, mediaRootURL: URL) throws -> TrackHistogram? {
@@ -453,10 +526,21 @@ private actor HistogramWorker {
         }
     }
 
-    private func generateHistogram(
+    private struct DecodedTrack {
+        let histogram: TrackHistogram
+        let kickEnvelope: [Float]
+        let framesPerSecond: Double
+        let duration: TimeInterval
+    }
+
+    /// Enough audio for a dependable tempo estimate on four-to-the-floor material.
+    private static let partialAnalysisSeconds: Double = 100
+
+    private func decodeTrack(
         for file: AudioFile,
-        onProgress: @escaping @Sendable (Double) -> Void
-    ) async throws -> TrackHistogram {
+        onProgress: @escaping @Sendable (Double) -> Void,
+        onPartialBeatMap: (@Sendable (TrackBeatMap) -> Void)? = nil
+    ) async throws -> DecodedTrack {
         let asset = AVURLAsset(url: file.url)
         let tracks = try await asset.loadTracks(withMediaType: .audio)
         guard let track = tracks.first else {
@@ -504,6 +588,8 @@ private actor HistogramWorker {
         var framesInBucket = 0
         var bufferCounter = 0
         var digest = SHA256()
+        var kickBuilder = KickEnvelopeBuilder(sampleRate: sampleRate)
+        var didEmitPartialBeatMap = false
 
         while reader.status == .reading {
             try Task.checkCancellation()
@@ -551,14 +637,20 @@ private actor HistogramWorker {
                 for frameIndex in 0..<frameCount {
                     var framePeak: Float = 0
                     var frameSquareSum: Float = 0
+                    var frameSum: Float = 0
                     let base = frameIndex * channels
 
                     for channelIndex in 0..<channels {
                         let sample = samples[base + channelIndex]
-                        let normalized = min(abs(Float(sample)) / Float(Int16.max), 1)
+                        let signed = Float(sample) / Float(Int16.max)
+                        let normalized = min(abs(signed), 1)
                         framePeak = max(framePeak, normalized)
                         frameSquareSum += normalized * normalized
+                        frameSum += signed
                     }
+
+                    // Signed mono feeds the kick-band filter; the histogram only ever needed magnitude.
+                    kickBuilder.append(mono: Double(frameSum / Float(channels)))
 
                     currentPeak = max(currentPeak, framePeak)
                     currentSquareSum += frameSquareSum / Float(channels)
@@ -575,6 +667,21 @@ private actor HistogramWorker {
                         currentSquareSum = 0
                         framesInBucket = 0
                     }
+                }
+            }
+
+            if !didEmitPartialBeatMap,
+               let onPartialBeatMap,
+               Double(kickBuilder.envelope.count) / kickBuilder.framesPerSecond >= Self.partialAnalysisSeconds {
+                didEmitPartialBeatMap = true
+                let seconds = Double(kickBuilder.envelope.count) / kickBuilder.framesPerSecond
+                if let partial = BeatAnalyzer.analyze(
+                    kickEnvelope: kickBuilder.envelope,
+                    framesPerSecond: kickBuilder.framesPerSecond,
+                    duration: seconds,
+                    checksum: "partial"
+                ) {
+                    onPartialBeatMap(partial)
                 }
             }
 
@@ -601,7 +708,82 @@ private actor HistogramWorker {
         }
 
         let checksum = digest.finalize().map { String(format: "%02x", $0) }.joined()
-        return TrackHistogram(checksum: checksum, buckets: buckets)
+        return DecodedTrack(
+            histogram: TrackHistogram(checksum: checksum, buckets: buckets),
+            kickEnvelope: kickBuilder.envelope,
+            framesPerSecond: kickBuilder.framesPerSecond,
+            duration: Double(buckets.count) * TrackHistogram.bucketDuration
+        )
+    }
+
+    // MARK: - Beat cache
+
+    private func beatCacheDirectory(for mediaRootURL: URL) throws -> URL {
+        let directory = mediaRootURL
+            .appending(path: ".app", directoryHint: .isDirectory)
+            .appending(path: "beats", directoryHint: .isDirectory)
+
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        try ensureBeatCacheVersion(in: directory)
+        return directory
+    }
+
+    private func beatCacheURL(for file: AudioFile, mediaRootURL: URL) throws -> URL {
+        try beatCacheDirectory(for: mediaRootURL)
+            .appending(path: "\(stableHash(for: file.relativePath)).beats.json")
+    }
+
+    private func loadCachedBeatRecord(for file: AudioFile, mediaRootURL: URL) throws -> BeatCacheRecord? {
+        let url = try beatCacheURL(for: file, mediaRootURL: mediaRootURL)
+        guard FileManager.default.fileExists(atPath: url.path) else {
+            return nil
+        }
+
+        let record = try JSONDecoder().decode(BeatCacheRecord.self, from: Data(contentsOf: url))
+        let values = try file.url.resourceValues(forKeys: [.fileSizeKey, .contentModificationDateKey])
+        guard record.sourceFileSize == values.fileSize.map(Int64.init),
+              record.sourceModificationTime == values.contentModificationDate?.timeIntervalSinceReferenceDate else {
+            return nil
+        }
+
+        if let beatMap = record.beatMap, beatMap.version != TrackBeatMap.version {
+            return nil
+        }
+
+        return record
+    }
+
+    private func storeBeatMap(_ beatMap: TrackBeatMap?, for file: AudioFile, mediaRootURL: URL) throws {
+        let values = try file.url.resourceValues(forKeys: [.fileSizeKey, .contentModificationDateKey])
+        let record = BeatCacheRecord(
+            sourceFileSize: values.fileSize.map(Int64.init),
+            sourceModificationTime: values.contentModificationDate?.timeIntervalSinceReferenceDate,
+            beatMap: beatMap
+        )
+
+        try JSONEncoder()
+            .encode(record)
+            .write(to: try beatCacheURL(for: file, mediaRootURL: mediaRootURL), options: [.atomic])
+    }
+
+    private func ensureBeatCacheVersion(in directory: URL) throws {
+        let fileManager = FileManager.default
+        let versionURL = directory.appending(path: Self.versionFileName)
+
+        if fileManager.fileExists(atPath: versionURL.path),
+           let data = try? Data(contentsOf: versionURL),
+           let version = try? JSONDecoder().decode(CacheVersion.self, from: data),
+           version.schemaVersion == Self.beatSchemaVersion {
+            return
+        }
+
+        for item in (try? fileManager.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)) ?? [] {
+            try? fileManager.removeItem(at: item)
+        }
+
+        try JSONEncoder()
+            .encode(CacheVersion(schemaVersion: Self.beatSchemaVersion))
+            .write(to: versionURL, options: [.atomic])
     }
 
     private func cacheDirectory(for mediaRootURL: URL) throws -> URL {

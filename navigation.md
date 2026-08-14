@@ -40,6 +40,8 @@ Use this when you need to find something fast instead of pretending the folder t
   File-level content model, relative-path identity, and filename parsing rules.
 - `PrydaPlayer/Models/Folder.swift`
   Recursive folder tree model, library-wide file traversal (`allFiles`), and file-by-ID lookup.
+- `PrydaPlayer/Models/TrackBeatMap.swift`
+  Beat grid (explicit beat times) plus a segmented beat/melodic value sampled every 4 beats, with no run shorter than a 16-beat phrase, with lookup helpers used by the player's sphere.
 - `PrydaPlayer/Models/TrackHistogram.swift`
   Histogram bucket model plus render-width downsampling for the seek UI.
 - `PrydaPlayer/Models/ReleasedManifest.swift`
@@ -56,13 +58,15 @@ Use this when you need to find something fast instead of pretending the folder t
 - `PrydaPlayer/Services/FileScanner.swift`
   Recursive iCloud folder scan, audio discovery, mix detection, cover-art caching.
 - `PrydaPlayer/Services/AudioEngine.swift`
-  Playback engine, queueing, remote controls, resume behavior, interruptions.
+  Playback engine, queueing, remote controls, resume behavior, interruptions. Publishes `PlaybackClock`, the anchor the sphere extrapolates between once-a-second position updates.
 - `PrydaPlayer/Services/PlaybackState.swift`
   Persisted resume positions for mixes plus launch/session state such as shuffle, current file, and whether Now Playing was open.
 - `PrydaPlayer/Services/AppLogger.swift`
   Central `OSLog` categories for debugging.
+- `PrydaPlayer/Services/BeatAnalyzer.swift`
+  Tempo and beat detection: kick-band biquad + RMS envelope (`KickEnvelopeBuilder`, fed sample-by-sample from the decode loop), then autocorrelation over 120–136 BPM, a fine comb-score refinement, and the segmented drive curve. No FFT. Validated against hand-timed section boundaries in ER32:2 (18.90s / 49.53s) to within one beat.
 - `PrydaPlayer/Services/HistogramLibrary.swift`
-  Lazy histogram generation, cache lookup/writes under `<media-root>/.app/histograms/`, and prioritization between current-track, visible-track, and idle indexing work. Publishes `IndexProgress` (position in the indexing run + decode fraction of the active job) for the seek band.
+  Lazy analysis, cache lookup/writes under `<media-root>/.app/histograms/` and `<media-root>/.app/beats/` (separate caches with independent version stamps, so one can be rebuilt without discarding the other), and prioritization between current-track, visible-track, and idle indexing work. Publishes `IndexProgress` (position in the indexing run + decode fraction of the active job) for the seek band.
 - `PrydaPlayer/Services/StatsStore.swift`
   SQLite (raw `sqlite3`) actor at `<media-root>/.app/stats.sqlite`. Records `play_attempt` rows and exposes queries for totals, top tracks, most skipped, and hour-of-day distribution. Holds the `StatsPeriod`, `TopTrackOrdering`, and reason enums used by the tracker and UI.
 - `PrydaPlayer/Services/PlaybackStatsTracker.swift`
@@ -73,7 +77,7 @@ Use this when you need to find something fast instead of pretending the folder t
 - `PrydaPlayer/Views/BrowseView.swift`
   Track list. Renders the sections from `LibraryListing` and owns the header controls (Shuffle button, grouping + release menu).
 - `PrydaPlayer/Views/NowPlayingView.swift`
-  Full player UI. The `...` control opens `TrackDetailsPopover`, a debug readout of how the parser and `released.txt` classified the current track.
+  Full player UI. A pulsing dot in the top bar marks beat analysis still running. The `...` control opens `TrackDetailsPopover`, a debug readout of how the parser and `released.txt` classified the current track.
 - `PrydaPlayer/Views/SettingsView.swift`
   Settings sheet. Owns the selected library folder path display and folder-picker entrypoint, plus the NavigationLink into `StatsView` once a stats store is available.
 - `PrydaPlayer/Views/StatsView.swift`
@@ -112,6 +116,8 @@ Use this when you need to find something fast instead of pretending the folder t
   `BrowseView.swift`, `MiniPlayerView.swift`, `NowPlayingView.swift`, `PrydaTheme.swift`.
 - Grouping, section order, or "which tracks end up in the queue":
   `LibraryListing.swift` (plus `LibraryFilter.swift`), then `BrowseView.swift` for rendering and `ContentView.swift` for the launch-restore queue.
+- Sphere motion, beat sync, or the melodic/beat visual split:
+  `BeatAnalyzer.swift` for detection, `TrackBeatMap.swift` for the stored shape, then `WireframePulseMotionState` / `AnimatedSphereView` in `NowPlayingView.swift` for the rendering. `PlaybackClock` in `AudioEngine.swift` supplies the timebase.
 - Histogram generation / cache / seek-band behavior:
   `HistogramLibrary.swift`, `TrackHistogram.swift`, `NowPlayingView.swift`, then `ContentView.swift` / `BrowseView.swift` for scheduling behavior.
 - Player UI concepting:
