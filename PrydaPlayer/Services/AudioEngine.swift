@@ -83,6 +83,24 @@ final class AudioEngine {
         await playCurrentSequenceFromCurrentIndex(autoplay: true)
     }
 
+    /// Starts a fresh shuffled queue from an arbitrary point in `files`, turning shuffle on if it was off.
+    func playShuffled(from files: [AudioFile], artworkURL: URL?) async {
+        guard let startingFile = files.randomElement() else {
+            errorMessage = "No playable files were found."
+            AppLogger.audio.error("Shuffle start requested with an empty file list")
+            return
+        }
+
+        if !shuffleEnabled {
+            shuffleEnabled = true
+            playbackSession.saveShuffleEnabled(true)
+            updateRemoteCommandAvailability()
+        }
+
+        AppLogger.audio.info("Shuffle start from: \(startingFile.displayName, privacy: .public)")
+        await play(file: startingFile, within: files, artworkURL: artworkURL)
+    }
+
     func restore(file: AudioFile, within folderFiles: [AudioFile], artworkURL: URL?, position: TimeInterval? = nil) async {
         AppLogger.audio.info("Restoring file from previous session: \(file.displayName, privacy: .public)")
         errorMessage = nil

@@ -116,6 +116,23 @@ private struct LibraryListView: View {
 
     private var tracksHeader: some View {
         HStack(spacing: 14) {
+            Button {
+                start { await audioEngine.playShuffled(from: listing.orderedFiles, artworkURL: artworkURL) }
+            } label: {
+                HStack(spacing: 7) {
+                    Text("Shuffle")
+                        .textCase(nil)
+                    Image(systemName: "shuffle")
+                }
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(PrydaTheme.accent)
+                .frame(height: 34)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .disabled(listing.isEmpty)
+            .accessibilityLabel("Shuffle all")
+
             Spacer(minLength: 8)
 
             Menu {
