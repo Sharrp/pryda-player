@@ -118,12 +118,8 @@ struct NowPlayingView: View {
 
             Spacer(minLength: 0)
 
-            Group {
-                if histogramLibrary.isAnalysingCurrentTrack {
-                    BeatAnalysisIndicator(color: secondaryTextColor)
-                }
-            }
-            .frame(width: 36, height: 36)
+            Color.clear
+                .frame(width: 36, height: 36)
         }
         .overlay {
             if let queueLabel {
@@ -229,21 +225,6 @@ struct NowPlayingView: View {
 /// Debug readout for how the filename parser and `released.txt` classified the current track.
 /// Quiet "still working out the beat" hint. The sphere drifts until analysis lands, so without
 /// this there is no way to tell a melodic section from an unanalysed one.
-private struct BeatAnalysisIndicator: View {
-    let color: Color
-    @State private var isPulsing = false
-
-    var body: some View {
-        Circle()
-            .fill(color)
-            .frame(width: 5, height: 5)
-            .opacity(isPulsing ? 0.85 : 0.2)
-            .animation(.easeInOut(duration: 0.9).repeatForever(autoreverses: true), value: isPulsing)
-            .onAppear { isPulsing = true }
-            .accessibilityLabel("Analysing beat")
-    }
-}
-
 private struct TrackDetailsPopover: View {
     let file: AudioFile
     let beatMap: TrackBeatMap?
@@ -446,6 +427,13 @@ private struct HistogramSeekBand: View {
             .frame(width: width, height: bandHeight, alignment: .leading)
             .clipped()
             .animation(PrydaMotion.smooth(duration: 0.28), value: isScrubbing)
+            .overlay(alignment: .bottomLeading) {
+                // The run outlives this track's histogram, so the same indicator keeps reporting
+                // it as a hairline rather than vanishing the moment the bars appear.
+                if indexProgress.hasWork, !isScrubbing {
+                    IndexingHairline(progress: indexProgress, palette: palette, width: width)
+                }
+            }
         case .loading:
             HistogramStatusBand(
                 message: loadingMessage,
@@ -459,12 +447,18 @@ private struct HistogramSeekBand: View {
         }
     }
 
+    /// One line for the whole run. Beat detection is what the sphere waits on and what finishes
+    /// first, so it gets said first; once this track has a grid the line switches to the
+    /// library-wide histogram count.
     private var loadingMessage: String {
-        guard indexProgress.hasWork else {
-            return "Loading histogram..."
+        switch indexProgress.phase {
+        case .detectingBeats:
+            return "Detecting beats..."
+        case .buildingHistograms where indexProgress.hasWork:
+            return "Histograms \(indexProgress.remaining) of \(indexProgress.total) left"
+        case .buildingHistograms, .idle:
+            return "Building histogram..."
         }
-
-        return "Loading histogram \(indexProgress.currentPosition) of \(indexProgress.total)"
     }
 
     private func labelOffset(playheadX: CGFloat, width: CGFloat, labelWidth: CGFloat) -> CGFloat {
@@ -536,6 +530,56 @@ private struct HistogramDots: View {
             }
         }
         .frame(width: drawingWidth, height: bandHeight)
+    }
+}
+
+/// Library-wide analysis progress, shown under a finished histogram. Two marks: how much of the
+/// library is done, and how far the decode running right now has got.
+private struct IndexingHairline: View {
+    let progress: HistogramLibrary.IndexProgress
+    let palette: PrydaPalette
+    let width: CGFloat
+
+    @State private var isPulsing = false
+
+    private var headOpacity: Double {
+        isPulsing ? 1 : 0.25
+    }
+
+    private var completedFraction: Double {
+        guard progress.total > 0 else {
+            return 0
+        }
+        return min(max(Double(progress.completed) / Double(progress.total), 0), 1)
+    }
+
+    var body: some View {
+        ZStack(alignment: .leading) {
+            Rectangle()
+                .fill(palette.accent.opacity(0.10))
+                .frame(width: width, height: 1)
+
+            Rectangle()
+                .fill(palette.accent.opacity(0.45))
+                .frame(width: width * completedFraction, height: 1)
+                .animation(PrydaMotion.smooth(duration: 0.4), value: completedFraction)
+
+            // At library scale one track is well under a pixel wide, so the decode in flight is a
+            // moving head on the fill rather than a segment of it.
+            if progress.running > 0 {
+                Circle()
+                    .fill(palette.accentSecondary.opacity(0.9))
+                    .frame(width: 3, height: 3)
+                    .offset(x: max(width * completedFraction - 1.5, 0))
+                    .opacity(headOpacity)
+                    .onAppear { isPulsing = true }
+                    .animation(PrydaMotion.smooth(duration: 0.4), value: completedFraction)
+            }
+        }
+        .frame(height: 3)
+        .offset(y: 3)
+        .animation(.easeInOut(duration: 0.9).repeatForever(autoreverses: true), value: isPulsing)
+        .accessibilityLabel("Analysing library, \(progress.remaining) of \(progress.total) left")
     }
 }
 

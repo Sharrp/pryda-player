@@ -1,6 +1,7 @@
 # TODO
 
-Open work on the beat-driven sphere. Written 2026-08-14.
+Open work on the beat-driven sphere. Written 2026-08-14, analysis pipeline section
+updated 2026-08-23.
 
 ## 1. Section detection uses the wrong signal — blocker for everything else
 
@@ -45,20 +46,28 @@ Both are built and untested against real playback:
 
 ## 3. Not built yet
 
-- **Job split.** Beat analysis should be its own queue entry, ordered ahead of all histogram work,
-  with the current track's entries jumping the queue the moment it starts. Beats first, not in
-  parallel, and with their own progress shown as a background fill like the histogram's.
-  Today one decode produces both artifacts, and a provisional grid is published from the first 100s.
+- **Background processing when nothing is playing.** Indexing now runs through playback (audio
+  background mode keeps the app alive) and holds a `beginBackgroundTask` assertion for the short
+  window after backgrounding while paused. It still stops when iOS suspends a paused, backgrounded
+  app. A `BGProcessingTaskRequest` would cover an overnight rebuild; it needs
+  `BGTaskSchedulerPermittedIdentifiers` plus the `processing` background mode, and only runs when
+  the device is charging and idle.
 - **Slow-down into melodic sections.** A couple of progressively slower, smoother rotations easing
   out of stepped motion, beginning about one beat before the melodic section starts. Needs
   reliable section boundaries first (see 1), since it has to know when the section actually begins.
 
 ## 4. Cache behaviour to keep an eye on
 
-`loadOrGenerateAnalysis` skips the decode only when *both* the histogram and the beat map are
-cached. A missing beat cache therefore re-decodes the whole file even though the histogram is
-already on disk — which is what made the whole library appear to rebuild on every launch while the
-beat format was still changing.
+**Fixed 2026-08-23.** A missing beat cache used to re-decode the whole file even when the histogram
+was already on disk, so every `TrackBeatMap.version` bump rebuilt the entire library. The kick
+envelope is now cached too (`<media-root>/.app/envelopes/`), and `TrackAnalysisWorker` re-runs beat
+detection over the cached envelope instead of touching the audio.
 
-`TrackBeatMap.version` is at 4 and each bump wipes `<media-root>/.app/beats/` and forces a full
-re-decode of the library. Treat further bumps as expensive.
+What that costs: ~400 KB per track in iCloud, and the envelope cache carries its own version
+(`AnalysisCache.envelopeVersion`) which is tied to the *decode and filter*, not the beat algorithm.
+Bumping `TrackBeatMap.version` is now cheap. Bumping `AnalysisCache.envelopeVersion` or
+`TrackHistogram.version` is still a full library re-decode — those are the expensive ones.
+
+Also worth knowing: `URL` caches resource values for the lifetime of the URL, and an `AudioFile`'s
+URL outlives every scan. `AnalysisCache.sourceStamp` flushes that cache before stamping, otherwise
+a track edited on disk keeps serving its stale analysis forever.

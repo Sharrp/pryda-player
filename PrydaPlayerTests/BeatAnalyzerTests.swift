@@ -124,7 +124,7 @@ struct BeatAnalyzerTests {
         let seconds = 40.0
         let samplesPerBeat = sampleRate * 60 / bpm
 
-        var builder = KickEnvelopeBuilder(sampleRate: sampleRate)
+        let builder = try #require(KickEnvelopeBuilder(sampleRate: sampleRate))
         let total = Int(sampleRate * seconds)
         for index in 0..<total {
             let time = Double(index) / sampleRate
@@ -133,6 +133,7 @@ struct BeatAnalyzerTests {
             let melody = 0.6 * sin(2 * .pi * 900 * time)
             builder.append(mono: kick + melody)
         }
+        builder.finish()
 
         let map = try #require(BeatAnalyzer.analyze(
             kickEnvelope: builder.envelope,

@@ -109,6 +109,7 @@ struct ContentView: View {
         }
         .onChange(of: audioEngine.currentFile?.id) { _, newID in
             histogramLibrary.prepareCurrentTrack(audioEngine.currentFile)
+            histogramLibrary.prepareUpcoming(audioEngine.upcomingFiles(limit: HistogramLibrary.lookahead))
             if newID == nil {
                 miniPlayerHeight = 0
             }
@@ -172,6 +173,7 @@ struct ContentView: View {
         await configureStatsStore()
         await restoreLaunchSessionIfNeeded()
         histogramLibrary.prepareCurrentTrack(audioEngine.currentFile)
+        histogramLibrary.prepareUpcoming(audioEngine.upcomingFiles(limit: HistogramLibrary.lookahead))
     }
 
     private func configureStatsStore() async {

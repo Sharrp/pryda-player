@@ -231,6 +231,17 @@ final class AudioEngine {
         }
     }
 
+    /// The next files the queue will reach, nearest first. Analysis works ahead through this so
+    /// a track's histogram is usually ready before it starts playing.
+    func upcomingFiles(limit: Int) -> [AudioFile] {
+        let start = currentSequenceIndex + 1
+        guard start < playbackSequence.count, limit > 0 else {
+            return []
+        }
+
+        return Array(playbackSequence[start..<min(start + limit, playbackSequence.count)])
+    }
+
     private func buildSequence(startingWith selectedFile: AudioFile, from folderFiles: [AudioFile], shuffled: Bool) -> [AudioFile] {
         guard !folderFiles.isEmpty else {
             return [selectedFile]

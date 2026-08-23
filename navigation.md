@@ -9,7 +9,7 @@ Use this when you need to find something fast instead of pretending the folder t
 - `PrydaPlayer.xcodeproj/`
   Generated Xcode project. Do not hand-edit unless absolutely necessary.
 - `PrydaPlayerTests/`
-  Unit tests for focused app behavior, starting with filename parsing.
+  Unit tests for focused app behavior: filename parsing, library listing, beat detection, and the analysis caches.
 - `project.yml`
   XcodeGen source of truth for the project structure and target settings.
 - `idea.md`
@@ -65,9 +65,15 @@ Use this when you need to find something fast instead of pretending the folder t
 - `PrydaPlayer/Services/AppLogger.swift`
   Central `OSLog` categories for debugging.
 - `PrydaPlayer/Services/BeatAnalyzer.swift`
-  Tempo and beat detection: kick-band biquad + RMS envelope (`KickEnvelopeBuilder`, fed sample-by-sample from the decode loop), then autocorrelation over 120–136 BPM, a fine comb-score refinement, and the segmented drive curve. No FFT. Validated against hand-timed section boundaries in ER32:2 (18.90s / 49.53s) to within one beat.
+  Tempo and beat detection: kick-band biquad + RMS envelope (`KickEnvelopeBuilder`, vectorised with `vDSP_biquadD`), then autocorrelation over 120–136 BPM, a fine comb-score refinement, and the segmented drive curve. No FFT. Validated against hand-timed section boundaries in ER32:2 (18.90s / 49.53s) to within one beat.
+- `PrydaPlayer/Services/TrackDecoder.swift`
+  The single decode pass. AVAssetReader to 16-bit PCM, then Accelerate for the histogram buckets and the kick envelope. Emits a partial envelope at ~100s so a provisional beat grid can be published mid-decode. Change decode performance here, not in `HistogramLibrary`.
+- `PrydaPlayer/Services/AnalysisCache.swift`
+  All three on-disk caches under `<media-root>/.app/`: `histograms/`, `beats/`, and `envelopes/`. Independent version stamps, so one can be rebuilt without discarding the others. The envelope cache is the important one — it lets a `TrackBeatMap.version` bump re-run detection from disk instead of re-decoding the library. Cache reads never throw: an unreadable file is a miss, never a failed job.
+- `PrydaPlayer/Services/TrackAnalysisWorker.swift`
+  Cache-or-decode decision for one track, and the iCloud-placeholder check. Stateless and `Sendable`, so several run concurrently.
 - `PrydaPlayer/Services/HistogramLibrary.swift`
-  Lazy analysis, cache lookup/writes under `<media-root>/.app/histograms/` and `<media-root>/.app/beats/` (separate caches with independent version stamps, so one can be rebuilt without discarding the other), and prioritization between current-track, visible-track, and idle indexing work. Publishes `IndexProgress` (position in the indexing run + decode fraction of the active job) for the seek band.
+  Scheduling only: job priorities (current track → next in the playback queue → visible → rest of library), the concurrency limit (tighter during playback, never zero), retries for tracks iCloud has not downloaded yet, and a background-task assertion so a run survives the app being backgrounded. Publishes `IndexProgress` (phase, counts, decode fraction) for the seek band.
 - `PrydaPlayer/Services/StatsStore.swift`
   SQLite (raw `sqlite3`) actor at `<media-root>/.app/stats.sqlite`. Records `play_attempt` rows and exposes queries for totals, top tracks, most skipped, and hour-of-day distribution. Holds the `StatsPeriod`, `TopTrackOrdering`, and reason enums used by the tracker and UI.
 - `PrydaPlayer/Services/PlaybackStatsTracker.swift`
@@ -78,7 +84,7 @@ Use this when you need to find something fast instead of pretending the folder t
 - `PrydaPlayer/Views/BrowseView.swift`
   Track list. Renders the sections from `LibraryListing` and owns the header controls (Shuffle button, grouping + release menu).
 - `PrydaPlayer/Views/NowPlayingView.swift`
-  Full player UI. A pulsing dot in the top bar marks beat analysis still running. The `...` control opens `TrackDetailsPopover`, a debug readout of how the parser and `released.txt` classified the current track.
+  Full player UI. The seek band doubles as the single analysis indicator: it says "Detecting beats" first, then the library-wide histogram count, and keeps a hairline under a finished histogram while the run continues. The `...` control opens `TrackDetailsPopover`, a debug readout of how the parser and `released.txt` classified the current track.
 - `PrydaPlayer/Views/SettingsView.swift`
   Settings sheet. Owns the selected library folder path display and folder-picker entrypoint, plus the NavigationLink into `StatsView` once a stats store is available.
 - `PrydaPlayer/Views/StatsView.swift`

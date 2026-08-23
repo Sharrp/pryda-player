@@ -1,17 +1,10 @@
+import Accelerate
 import Foundation
 
-/// Second-order lowpass section. Direct form I, one sample at a time, so it can run inside the
-/// existing decode loop without buffering anything.
-struct BiquadLowpass {
-    private let b0: Double
-    private let b1: Double
-    private let b2: Double
-    private let a1: Double
-    private let a2: Double
-    private var x1 = 0.0
-    private var x2 = 0.0
-    private var y1 = 0.0
-    private var y2 = 0.0
+/// Coefficients for a second-order lowpass section, laid out the way `vDSP_biquad` wants them:
+/// `b0, b1, b2, a1, a2`, already normalised by `a0`.
+struct BiquadLowpassCoefficients {
+    let values: [Double]
 
     init(cutoff: Double, sampleRate: Double, q: Double = 0.707) {
         let w0 = 2 * Double.pi * cutoff / sampleRate
@@ -19,54 +12,131 @@ struct BiquadLowpass {
         let cosW0 = cos(w0)
         let a0 = 1 + alpha
 
-        b0 = ((1 - cosW0) / 2) / a0
-        b1 = (1 - cosW0) / a0
-        b2 = ((1 - cosW0) / 2) / a0
-        a1 = (-2 * cosW0) / a0
-        a2 = (1 - alpha) / a0
-    }
-
-    mutating func process(_ x: Double) -> Double {
-        let y = b0 * x + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2
-        x2 = x1
-        x1 = x
-        y2 = y1
-        y1 = y
-        return y
+        values = [
+            ((1 - cosW0) / 2) / a0,
+            (1 - cosW0) / a0,
+            ((1 - cosW0) / 2) / a0,
+            (-2 * cosW0) / a0,
+            (1 - alpha) / a0
+        ]
     }
 }
 
 /// Accumulates a kick-band (sub-110 Hz) RMS envelope while audio is decoded.
-struct KickEnvelopeBuilder {
-    /// Two cascaded sections: a single biquad leaks too much of the bassline through.
-    private var first: BiquadLowpass
-    private var second: BiquadLowpass
-    private let hop: Int
-    private var squareSum = 0.0
-    private var samplesInHop = 0
-    private(set) var envelope: [Float] = []
-    let framesPerSecond: Double
-
+///
+/// Two cascaded 110 Hz sections — a single biquad leaks too much of the bassline through — run
+/// through `vDSP_biquadD` a block at a time, carrying filter state between blocks. It is a class
+/// because the Accelerate setup object has to be destroyed exactly once.
+final class KickEnvelopeBuilder {
     /// ~172 envelope frames per second, matching the resolution the tempo search assumes.
     static let targetFrameRate: Double = 172
+    private static let sectionCount = 2
+    private static let stagingBatch = 4096
 
-    init(sampleRate: Double) {
+    let framesPerSecond: Double
+    private(set) var envelope: [Float] = []
+
+    private let hop: Int
+    private let setup: vDSP_biquad_SetupD
+    private var delay: [Double]
+    private var filtered: [Double] = []
+    private var staging: [Double] = []
+    private var squareSum = 0.0
+    private var samplesInHop = 0
+
+    init?(sampleRate: Double) {
+        guard sampleRate > 0 else {
+            return nil
+        }
+
+        let section = BiquadLowpassCoefficients(cutoff: 110, sampleRate: sampleRate).values
+        var coefficients = section + section
+        guard let setup = vDSP_biquad_CreateSetupD(&coefficients, vDSP_Length(Self.sectionCount)) else {
+            return nil
+        }
+
         let hop = max(Int((sampleRate / Self.targetFrameRate).rounded()), 1)
         self.hop = hop
+        self.setup = setup
         framesPerSecond = sampleRate / Double(hop)
-        first = BiquadLowpass(cutoff: 110, sampleRate: sampleRate)
-        second = BiquadLowpass(cutoff: 110, sampleRate: sampleRate)
+        // vDSP_biquadD carries two samples per section plus two more between calls.
+        delay = [Double](repeating: 0, count: 2 * Self.sectionCount + 2)
     }
 
-    mutating func append(mono sample: Double) {
-        let filtered = second.process(first.process(sample))
-        squareSum += filtered * filtered
-        samplesInHop += 1
+    deinit {
+        vDSP_biquad_DestroySetupD(setup)
+    }
 
-        if samplesInHop == hop {
-            envelope.append(Float(sqrt(squareSum / Double(hop))))
-            squareSum = 0
-            samplesInHop = 0
+    /// Filters a block of mono samples and folds them into the envelope. The decoder uses this.
+    func append(mono samples: UnsafePointer<Double>, count: Int) {
+        guard count > 0 else {
+            return
+        }
+
+        if filtered.count < count {
+            filtered = [Double](repeating: 0, count: count)
+        }
+
+        filtered.withUnsafeMutableBufferPointer { output in
+            guard let out = output.baseAddress else {
+                return
+            }
+
+            delay.withUnsafeMutableBufferPointer { delayBuffer in
+                guard let delayPointer = delayBuffer.baseAddress else {
+                    return
+                }
+                vDSP_biquadD(setup, delayPointer, samples, 1, out, 1, vDSP_Length(count))
+            }
+
+            accumulate(out, count: count)
+        }
+    }
+
+    /// One sample at a time, batched behind the block form. Used by tests and synthetic sources.
+    func append(mono sample: Double) {
+        staging.append(sample)
+        if staging.count >= Self.stagingBatch {
+            flushStaging()
+        }
+    }
+
+    /// Pushes anything still batched into the envelope. Call once the source is exhausted.
+    func finish() {
+        flushStaging()
+    }
+
+    private func flushStaging() {
+        guard !staging.isEmpty else {
+            return
+        }
+
+        let batch = staging
+        staging.removeAll(keepingCapacity: true)
+        batch.withUnsafeBufferPointer { buffer in
+            guard let base = buffer.baseAddress else {
+                return
+            }
+            append(mono: base, count: buffer.count)
+        }
+    }
+
+    private func accumulate(_ samples: UnsafePointer<Double>, count: Int) {
+        var offset = 0
+        while offset < count {
+            let take = min(hop - samplesInHop, count - offset)
+            var sum = 0.0
+            vDSP_svesqD(samples + offset, 1, &sum, vDSP_Length(take))
+
+            squareSum += sum
+            samplesInHop += take
+            offset += take
+
+            if samplesInHop == hop {
+                envelope.append(Float(sqrt(squareSum / Double(hop))))
+                squareSum = 0
+                samplesInHop = 0
+            }
         }
     }
 }
