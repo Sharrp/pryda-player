@@ -47,7 +47,7 @@ struct ContentView: View {
                     )
                 }
             }
-            .navigationTitle("Pryda Player")
+            .navigationTitle("Player for Pryda lovers")
             .background(PrydaTheme.background)
             .foregroundStyle(PrydaTheme.ink)
             .toolbar {

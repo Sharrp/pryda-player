@@ -1,4 +1,4 @@
-// player.jsx — Pryda Player main playback screen.
+// player.jsx — Player for Pryda lovers main playback screen.
 
 const TWEAK_DEFAULTS = /*EDITMODE-BEGIN*/{
   "iconStyle":  "thin",
@@ -438,7 +438,7 @@ function Controls({ iconStyle, playing, togglePlay, scrubbing }) {
 
 function TweaksUI({ t, setTweak }) {
   return (
-    <TweaksPanel title="Tweaks · Pryda Player">
+    <TweaksPanel title="Tweaks · Player for Pryda lovers">
       <TweakSection label="Track" />
       <TweakRadio label="Now playing" value={t.track}
                   options={[

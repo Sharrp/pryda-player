@@ -1,17 +1,17 @@
-# Pryda Player
+# Player for Pryda lovers
 
-A personal iOS music player for the Eric Prydz universe: Pryda, Cirez D, Eric Prydz, Tonja Holma, and the IDs that still don't have a proper name.
+An independent, unofficial iOS music player made by a fan of Eric Prydz, Pryda, Cirez D, and Tonja Holma. Inspired by the music and live-show visuals, it gives a personal collection of tracks, IDs, and mixes a home of its own.
 
 Point it at a folder in iCloud Drive and play your own collection of tracks, radio-show rips, and long mixes in a native SwiftUI interface. Built for personal use and run from Xcode, with no App Store distribution.
 
 <p>
-  <img src="screenshots/library.png" alt="Pryda Player library" width="260">
-  <img src="screenshots/player.png" alt="Pryda Player Now Playing screen" width="260">
+  <img src="screenshots/library.png" alt="Player for Pryda lovers library" width="260">
+  <img src="screenshots/player.png" alt="Player for Pryda lovers Now Playing screen" width="260">
 </p>
 
 ## Why it exists
 
-A collection like this has its own logic: aliases, episode numbers, live recordings, unreleased IDs, and hour-long mixes sitting alongside individual tracks. Pryda Player is built around that library and the way it's listened to.
+A collection like this has its own logic: aliases, episode numbers, live recordings, unreleased IDs, and hour-long mixes sitting alongside individual tracks. Player for Pryda lovers is built around that library and the way it's listened to.
 
 The files stay manageable in Finder. Folder names and filenames provide the organization, mixes remember where you stopped, and the player keeps browsing and seeking close at hand.
 

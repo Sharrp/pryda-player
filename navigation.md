@@ -35,7 +35,8 @@ Use this when you need to find something fast instead of pretending the folder t
 ## App source
 
 - `PrydaPlayer/PrydaPlayerApp.swift`
-  App entry point.
+  App entry point. Public-facing name: Player for Pryda lovers; internal project,
+  scheme, and source paths remain `PrydaPlayer`.
 - `PrydaPlayer/ContentView.swift`
   Root shell: empty state, picker presentation, browse screen, mini player, now playing sheet.
 - `PrydaPlayer/Info.plist`
@@ -129,6 +130,9 @@ Use this when you need to find something fast instead of pretending the folder t
   `AudioEngine.swift`, `PlaybackState.swift`.
 - Launch restore / remembered player UI bugs:
   `ContentView.swift`, `AudioEngine.swift`, `PlaybackState.swift`, `Folder.swift`.
+- App display name changes:
+  `project.yml` (`CFBundleDisplayName` and its build-setting override), then
+  regenerate with `scripts/generate-project.sh`; root navigation title in `ContentView.swift`.
 - Browse or player UI changes:
   `BrowseView.swift`, `MiniPlayerView.swift`, `NowPlayingView.swift`, `PrydaTheme.swift`.
 - Grouping, section order, or "which tracks end up in the queue":

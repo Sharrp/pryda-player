@@ -1,4 +1,4 @@
-# Pryda Player
+# Player for Pryda lovers
 A personal iOS music player fine-tuned for the Eric Prydz universe (Pryda, Cirez D, Eric Prydz, Tonja Holma, and other aliases).
 
 ## Core Principles

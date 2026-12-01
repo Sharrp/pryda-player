@@ -6,7 +6,7 @@ names, trademarks, platform assets, or externally loaded dependencies.
 
 ## Music and branding
 
-Pryda Player is an independent, unofficial fan project. It is not affiliated with,
+Player for Pryda lovers is an independent, unofficial fan project. It is not affiliated with,
 endorsed by, or sponsored by Eric Prydz or his labels. Artist, label, event, and
 track names identify the collection the player supports; no trademark rights are
 granted. No audio recordings are included. Users must supply audio and cover art

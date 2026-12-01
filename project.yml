@@ -26,7 +26,7 @@ targets:
     info:
       path: PrydaPlayer/Info.plist
       properties:
-        CFBundleDisplayName: Pryda Player
+        CFBundleDisplayName: Player for Pryda lovers
         UIApplicationSupportsIndirectInputEvents: true
         UIBackgroundModes:
           - audio
@@ -44,7 +44,7 @@ targets:
         DEVELOPMENT_TEAM: YLHBNR4ACZ
         GENERATE_INFOPLIST_FILE: false
         INFOPLIST_FILE: PrydaPlayer/Info.plist
-        INFOPLIST_KEY_CFBundleDisplayName: Pryda Player
+        INFOPLIST_KEY_CFBundleDisplayName: Player for Pryda lovers
         PRODUCT_NAME: PrydaPlayer
         SUPPORTS_MACCATALYST: false
         SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD: false

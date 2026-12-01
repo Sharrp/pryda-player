@@ -1,4 +1,4 @@
-# Pryda Player
+# Player for Pryda lovers
 
 ## Quick Reference
 - **Platform**: iOS 26+

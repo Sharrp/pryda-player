@@ -1,4 +1,4 @@
-// player.jsx — Pryda Player v2 (LED holosphere).
+// player.jsx — Player for Pryda lovers v2 (LED holosphere).
 
 const TWEAK_DEFAULTS = /*EDITMODE-BEGIN*/{
   "iconStyle":  "thin",
@@ -381,7 +381,7 @@ function Controls({ iconStyle, playing, togglePlay, scrubbing }) {
 
 function TweaksUI({ t, setTweak }) {
   return (
-    <TweaksPanel title="Tweaks · Pryda Player v2">
+    <TweaksPanel title="Tweaks · Player for Pryda lovers v2">
       <TweakSection label="Track" />
       <TweakRadio label="Now playing" value={t.track}
                   options={[
