@@ -4,10 +4,12 @@ Use this when you need to find something fast instead of pretending the folder t
 
 ## Top level
 
+- `README.md`
+  Project overview, motivation, current features, and run instructions.
 - `PrydaPlayer/`
   Main app source.
 - `PrydaPlayer.xcodeproj/`
-  Generated Xcode project. Do not hand-edit unless absolutely necessary.
+  Generated Xcode project. Do not hand-edit; change `project.yml` and use the generation script.
 - `PrydaPlayerTests/`
   Unit tests for focused app behavior: filename parsing, library listing, beat detection, and the analysis caches.
 - `project.yml`
