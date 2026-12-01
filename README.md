@@ -4,6 +4,11 @@ A personal iOS music player for the Eric Prydz universe: Pryda, Cirez D, Eric Pr
 
 Point it at a folder in iCloud Drive and play your own collection of tracks, radio-show rips, and long mixes in a native SwiftUI interface. Built for personal use and run from Xcode, with no App Store distribution.
 
+<p>
+  <img src="screenshots/library.png" alt="Pryda Player library" width="260">
+  <img src="screenshots/player.png" alt="Pryda Player Now Playing screen" width="260">
+</p>
+
 ## Why it exists
 
 A collection like this has its own logic: aliases, episode numbers, live recordings, unreleased IDs, and hour-long mixes sitting alongside individual tracks. Pryda Player is built around that library and the way it's listened to.

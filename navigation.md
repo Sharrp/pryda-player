@@ -6,6 +6,8 @@ Use this when you need to find something fast instead of pretending the folder t
 
 - `README.md`
   Project overview, motivation, current features, and run instructions.
+- `screenshots/`
+  Library and Now Playing screenshots displayed in the README.
 - `PrydaPlayer/`
   Main app source.
 - `PrydaPlayer.xcodeproj/`
