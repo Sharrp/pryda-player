@@ -42,3 +42,7 @@ __pycache__/
 
 # Private visual references (excluded from public history)
 visual-guide/
+
+# Generated icon assets; local artwork must never be published
+icon.png
+PrydaPlayer/Resources/Assets.xcassets/AppIcon.appiconset/*.png

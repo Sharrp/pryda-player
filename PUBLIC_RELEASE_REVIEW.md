@@ -20,7 +20,7 @@ metadata contained no GPS coordinates or personal author fields; the current
 screenshots retain capture timestamps.
 
 Original Git author/committer records expose a personal name and email address.
-The prepared history uses `Sharrp <Sharrp@users.noreply.github.com>` throughout.
+The rewritten history uses `Sharrp <Sharrp@users.noreply.github.com>` throughout.
 The Apple development team ID and bundle identifier remain in project settings.
 They are identifiers, not signing credentials. Changing them is optional for
 privacy, not necessary to revoke access.
@@ -32,9 +32,11 @@ common signing/key files. Ignore rules do not remove previously committed data.
 
 The original six concert/promotional reference images had no documented
 redistribution permission, and the owner confirmed permission was absent or
-uncertain. They are removed from the prepared history. Original icon artwork and
-every derived icon PNG are also removed from that history. A new geometric
-waveform icon is generated entirely from the included Python script.
+uncertain. They were removed from the rewritten history. Original icon artwork and
+every derived icon PNG are also removed from that history. A default geometric
+waveform icon can be generated entirely from the included Python script. Icon
+PNGs and source artwork are untracked and ignored. The original personal icon
+is restored locally for builds and is not part of the public branch.
 
 Original project work is licensed under MIT. External prototype dependencies and
 platform assets are described in `THIRD_PARTY_NOTICES.md`; no third-party Swift
@@ -51,29 +53,40 @@ permission to distribute someone else's recordings or artwork.
 ## GitHub and history cleanup
 
 Read-only GitHub checks found one branch (`main`), no tags, no pull requests,
-no releases, and no Actions artifacts. The remote has no license yet; the new
-license exists locally pending publication. Issues, discussions, wiki content,
+no releases, and no Actions artifacts. GitHub recognizes the newly published MIT license. Issues, discussions, wiki content,
 external clones, and GitHub's retained objects/caches are outside this file audit.
 
 A private bundle of the original refs, a patch of the pre-existing Swift edits,
 and copies of the removed artwork were saved outside the repository. A private
-scratch copy contains the rewritten branch for verification. No new GitHub repo
-was created. No history replacement, force-push, or visibility change has been
-performed on the existing repo.
+scratch copy was used to verify the rewritten branch. The existing repository
+was updated with a lease-protected force-push; no new GitHub repo was created.
+The GitHub repository remains private, and the local Git identity now uses the
+no-reply address. The pre-existing Swift edits remain uncommitted and unchanged.
 
-Before making the repo public, apply the verified rewritten branch to the
-existing repository and force-push only `main` with an explicit lease against
-the audited remote tip. Keep backup/original/Codex refs private; do not mirror-push
-them. Set the local Git identity to the no-reply address before future commits.
-Verify the remote branch, its author/committer metadata, and reachable files
-again. Other clones must resync to the rewritten history rather than merge the
-old history back in.
+## Remaining privacy blocker
 
-Removing content from branch history does not promise that GitHub's old commit
-URLs or retained objects disappear. If the old email or artwork remains
-accessible, follow GitHub's cleanup process and contact Support as appropriate
-before changing visibility. The audit supports publishing the sanitized source;
-it does not certify that the project has no possible legal issues.
+GitHub still returns the old email-bearing commit by its original SHA after the
+force-push. The active branch no longer contains the personal email or excluded
+artwork, but GitHub's retained objects have not been purged. Do not treat the
+history rewrite as complete removal from GitHub storage or make the repo public
+until this is resolved or the owner explicitly accepts that residual exposure.
+Contact GitHub Support about removal of the old private commit objects and any
+cached views. Retest old commit and artwork URLs before changing visibility.
+
+Keep backup/original/Codex refs private; do not mirror-push them. Other clones
+must resync to the rewritten history rather than merge the old history back in.
+The audit supports publishing the sanitized source, but does not certify that
+the project has no possible legal issues.
+
+## Verification
+
+The rewritten branch was checked for the original personal email, excluded
+artwork blob IDs, reference-image paths, and common credential patterns. All
+checks passed. Icon dimensions and opaque RGB format were checked against all
+18 asset-manifest entries, and Apple's asset compiler successfully compiled the
+replacement icons (with simulator-service warnings in the sandbox). The local
+original icon is restored from backup; the generator preserves existing local
+artwork. The pre-existing Swift diff was compared byte-for-byte with its backup.
 
 ## References
 

@@ -1,4 +1,4 @@
-"""Generate the original waveform app icon. Requires Pillow; no source artwork."""
+"""Generate missing app icons; preserve local artwork. Requires Pillow."""
 
 import json
 import math
@@ -9,6 +9,11 @@ from PIL import Image, ImageDraw
 
 def main():
     root = Path(__file__).resolve().parent.parent
+    assets = root / "PrydaPlayer/Resources/Assets.xcassets/AppIcon.appiconset"
+    manifest = json.loads((assets / "Contents.json").read_text())
+    if (root / "icon.png").exists() and all((assets / item["filename"]).exists() for item in manifest["images"]):
+        print("Keeping existing local app icon.")
+        return
     size = 1024
     image = Image.new("RGB", (size, size), (8, 13, 22))
     draw = ImageDraw.Draw(image)
@@ -20,11 +25,15 @@ def main():
         y = 512 - 150 * envelope * math.sin(8 * math.pi * t)
         points.append((x, round(y)))
     draw.line(points, fill=(192, 222, 241), width=24, joint="curve")
-    image.save(root / "icon.png")
+    if (root / "icon.png").exists():
+        with Image.open(root / "icon.png") as local_image:
+            image = local_image.convert("RGB")
+    else:
+        image.save(root / "icon.png")
 
-    assets = root / "PrydaPlayer/Resources/Assets.xcassets/AppIcon.appiconset"
-    manifest = json.loads((assets / "Contents.json").read_text())
     for item in manifest["images"]:
+        if (assets / item["filename"]).exists():
+            continue
         width = round(float(item["size"].split("x")[0]) * float(item["scale"][:-1]))
         image.resize((width, width), Image.Resampling.LANCZOS).save(assets / item["filename"])
 

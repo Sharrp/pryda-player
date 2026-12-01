@@ -26,10 +26,13 @@ The files stay manageable in Finder. Folder names and filenames provide the orga
 
 Requires iOS 26 or later and Xcode with the corresponding iOS SDK.
 
-1. Open `PrydaPlayer.xcodeproj` in Xcode.
-2. Configure your development team in `project.yml` if needed, then regenerate the project using the script below.
-3. Select the `PrydaPlayer` scheme and run on your iPhone or an iOS simulator.
-4. Choose your library folder in the app. Download audio in advance for offline listening.
+1. On a fresh clone, install Pillow (`python3 -m pip install Pillow`) and run `python3 scripts/generate-icon.py` to create the default app icon.
+2. Open `PrydaPlayer.xcodeproj` in Xcode.
+3. Configure your development team in `project.yml` if needed, then regenerate the project using the script below.
+4. Select the `PrydaPlayer` scheme and run on your iPhone or an iOS simulator.
+5. Choose your library folder in the app. Download audio in advance for offline listening.
+
+Icon PNGs are generated locally and ignored by Git. Existing local icons are preserved; the generator supplies a neutral waveform icon when no local artwork exists.
 
 To regenerate the Xcode project, install XcodeGen and run:
 

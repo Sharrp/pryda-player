@@ -12,6 +12,11 @@ cd "$(dirname "$0")/.."
 PROJECT="PrydaPlayer.xcodeproj/project.pbxproj"
 TEAM="YLHBNR4ACZ"
 
+# Icon PNGs are deliberately untracked so personal artwork stays local.
+if [ ! -f "PrydaPlayer/Resources/Assets.xcassets/AppIcon.appiconset/icon-1024@1x.png" ]; then
+  python3 scripts/generate-icon.py
+fi
+
 xcodegen generate
 
 # XcodeGen writes lastKnownFileType; Xcode needs the product type pinned explicitly.

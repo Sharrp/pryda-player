@@ -29,7 +29,8 @@ Use this when you need to find something fast instead of pretending the folder t
   (`generate-icon.py`, requires Pillow), and the Python beat-detection prototype
   (`beat-analysis/`) used to validate tempo and section detection against real tracks.
 - `icon.png`
-  Original geometric waveform icon, generated with `scripts/generate-icon.py`.
+  Ignored local icon artwork. Existing personal artwork is preserved; fresh clones
+  get a geometric waveform from `scripts/generate-icon.py`.
 - `prototypes/`
   Standalone HTML explorations for UI direction before committing to SwiftUI implementation.
 
@@ -112,7 +113,7 @@ Use this when you need to find something fast instead of pretending the folder t
 - `PrydaPlayer/Resources/Assets.xcassets/`
   App assets.
 - `.../AppIcon.appiconset/`
-  Generated icon sizes plus asset manifest.
+  Tracked asset manifest with ignored local icon PNGs.
 - `.../AccentColor.colorset/`
   Accent color.
 
