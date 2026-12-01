@@ -10,8 +10,6 @@ Use this when you need to find something fast instead of pretending the folder t
   Library and Now Playing screenshots displayed in the README.
 - `LICENSE` / `THIRD_PARTY_NOTICES.md`
   MIT license for original project work and third-party asset/dependency terms.
-- `PUBLIC_RELEASE_REVIEW.md`
-  Public-release audit scope, findings, and remaining publication steps.
 - `PrydaPlayer/`
   Main app source.
 - `PrydaPlayer.xcodeproj/`
