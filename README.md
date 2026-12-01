@@ -44,3 +44,8 @@ Signing and target settings belong in `project.yml`. Always use the script for r
 Swift 6 with strict concurrency, SwiftUI, an MVVM-style structure using `@Observable`, and AVFoundation's `AVQueuePlayer`. Audio analysis uses Accelerate, and listening statistics use SQLite.
 
 See [navigation.md](navigation.md) for the code map and usual edit paths, and [idea.md](idea.md) for product intent and scope. The product notes include planned behavior as well as implemented features.
+
+## License
+
+Original project code and documentation are available under the [MIT License](LICENSE).
+This is an unofficial fan project, with no affiliation with or endorsement by Eric Prydz or his labels. No music is included; supply audio and cover art you have the right to use. See [third-party notices](THIRD_PARTY_NOTICES.md) for asset and dependency terms.

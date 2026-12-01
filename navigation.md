@@ -8,6 +8,10 @@ Use this when you need to find something fast instead of pretending the folder t
   Project overview, motivation, current features, and run instructions.
 - `screenshots/`
   Library and Now Playing screenshots displayed in the README.
+- `LICENSE` / `THIRD_PARTY_NOTICES.md`
+  MIT license for original project work and third-party asset/dependency terms.
+- `PUBLIC_RELEASE_REVIEW.md`
+  Public-release audit scope, findings, and remaining publication steps.
 - `PrydaPlayer/`
   Main app source.
 - `PrydaPlayer.xcodeproj/`
@@ -21,10 +25,11 @@ Use this when you need to find something fast instead of pretending the folder t
 - `todo.md`
   Open work and blockers, with the evidence behind them. Read before picking up the beat/sphere work.
 - `scripts/`
-  Project generation (`generate-project.sh`) and the Python beat-detection prototype
+  Project generation (`generate-project.sh`), original app icon generation
+  (`generate-icon.py`, requires Pillow), and the Python beat-detection prototype
   (`beat-analysis/`) used to validate tempo and section detection against real tracks.
 - `icon.png`
-  Source image used for the app icon set.
+  Original geometric waveform icon, generated with `scripts/generate-icon.py`.
 - `prototypes/`
   Standalone HTML explorations for UI direction before committing to SwiftUI implementation.
 
@@ -97,6 +102,8 @@ Use this when you need to find something fast instead of pretending the folder t
   Bottom mini player.
 - `PrydaPlayer/Views/Formatting.swift`
   Small shared formatting helpers.
+- `PrydaPlayer/Views/AutoScrollingText.swift`
+  Shared marquee behavior for titles that exceed their available width.
 - `PrydaPlayer/Views/PrydaTheme.swift`
   Shared dark holosphere palette plus reusable motion curve helpers used by the player, mini-player, browse, and empty states.
 
